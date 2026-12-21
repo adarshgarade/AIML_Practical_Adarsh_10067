@@ -1,0 +1,95 @@
+==============================================================
+UNIT - 02 | PRACTICAL 8
+A* Search Algorithm (Optimal Path using g + h)
+==============================================================
+
+AIM
+---
+Implement the A* Search algorithm in Prolog, combining the path cost g(n) and
+the heuristic estimate h(n) to find the optimal path.
+
+THEORY
+------
+A* expands the node with the smallest value of
+        f(n) = g(n) + h(n)
+  g(n) = actual cost from the start to n
+  h(n) = estimated cost from n to the goal
+If h(n) never over-estimates the real cost (ADMISSIBLE heuristic), A* is
+complete and returns the OPTIMAL path.
+
+Same graph as Practical 7:
+  Edges : s-a(1), s-b(4), a-c(2), a-d(6), b-g(5), c-g(3)
+  h(s)=5  h(a)=3  h(b)=1  h(c)=2  h(d)=5  h(g)=0
+
+---- CODE START (swi-prolog) ----
+edge(s, a, 1).
+edge(s, b, 4).
+edge(a, c, 2).
+edge(a, d, 6).
+edge(b, g, 5).
+edge(c, g, 3).
+
+connected(X, Y, C) :- edge(X, Y, C).
+connected(X, Y, C) :- edge(Y, X, C).
+
+h(s, 5).
+h(a, 3).
+h(b, 1).
+h(c, 2).
+h(d, 5).
+h(g, 0).
+
+% astar(Start, Goal, Path, Cost)
+astar(Start, Goal, Path, Cost) :-
+    h(Start, H0),
+    astar_loop([H0-0-[Start]], Goal, [], RevPath, Cost),
+    reverse(RevPath, Path).
+
+% Open list elements:  F-G-ReversedPath   (sorted by F, then G)
+astar_loop([_-G-[Goal|Rest]|_], Goal, _, [Goal|Rest], G) :- !.
+astar_loop([F-G-[Node|Rest]|Open], Goal, Closed, Path, Cost) :-
+    (   memberchk(Node, Closed)
+    ->  astar_loop(Open, Goal, Closed, Path, Cost)
+    ;   format('Expanding ~w  (g = ~w, f = ~w)~n', [Node, G, F]),
+        findall(F2-G2-[Next, Node|Rest],
+                ( connected(Node, Next, C),
+                  \+ memberchk(Next, Closed),
+                  G2 is G + C,
+                  h(Next, H2),
+                  F2 is G2 + H2 ),
+                Children),
+        append(Open, Children, Open1),
+        keysort(Open1, Sorted),            % smallest f first
+        astar_loop(Sorted, Goal, [Node|Closed], Path, Cost)
+    ).
+
+run :-
+    astar(s, g, Path, Cost),
+    format('Optimal path : ~w~n', [Path]),
+    format('Total cost   : ~w~n', [Cost]).
+
+:- initialization((run, halt)).
+---- CODE END ----
+
+SAMPLE OUTPUT
+-------------
+Expanding s  (g = 0, f = 5)
+Expanding a  (g = 1, f = 4)
+Expanding c  (g = 3, f = 5)
+Expanding b  (g = 4, f = 5)
+Optimal path : [s,a,c,g]
+Total cost   : 6
+
+EXPLANATION
+-----------
+- f(s) = 0 + 5 = 5.  Expanding s gives  a: g=1, f=1+3=4   and  b: g=4, f=4+1=5.
+- a has the smaller f, so it is expanded next -> c (g=3, f=5) and d (g=7, f=12).
+- Nodes b and c both have f=5; keysort breaks the tie by smaller g, so c (g=3)
+  is expanded before b (g=4).  From c the goal is reached with g = 6.
+- The goal is taken from the open list only when it has the smallest f, which
+  guarantees that the path is optimal.
+- Compare with Greedy (Practical 7): cost 9; A* finds the optimal cost 6.
+
+RESULT
+------
+A* returned the optimal path s -> a -> c -> g with cost 6.

@@ -1,0 +1,88 @@
+==============================================================
+UNIT - 02 | PRACTICAL 9
+Hill Climbing Algorithm (Numerical Optimization)
+==============================================================
+
+AIM
+---
+Implement the Hill Climbing algorithm to find the optimum solution for a
+numerical optimization problem.
+
+THEORY
+------
+Hill Climbing is a local search method. Starting from an initial state it
+repeatedly moves to the BEST neighbouring state. It stops when no neighbour is
+better than the current state (a peak).
+
+Problem: maximise     f(x) = -x^2 + 10x      for integer x in [0, 10]
+The true maximum is at x = 5 with f(5) = 25.
+Neighbours of x are x-1 and x+1 (inside the range).
+
+---- CODE START (swi-prolog) ----
+:- use_module(library(lists)).
+
+% Objective function
+f(X, Y) :- Y is -(X * X) + 10 * X.
+
+% Neighbouring states within the range [0, 10]
+neighbour(X, N) :- N is X - 1, N >= 0.
+neighbour(X, N) :- N is X + 1, N =< 10.
+
+% hill_climb(+Current, -Best)
+hill_climb(X, Best) :-
+    f(X, FX),
+    format('x = ~w   f(x) = ~w~n', [X, FX]),
+    findall(FN-N, ( neighbour(X, N), f(N, FN) ), Neighbours),
+    max_member(FB-B, Neighbours),           % best neighbour
+    (   FB > FX
+    ->  hill_climb(B, Best)                 % climb up
+    ;   Best = X                            % no better neighbour: stop
+    ).
+
+run :-
+    writeln('--- Start at x = 0 ---'),
+    hill_climb(0, B1),
+    f(B1, F1),
+    format('Optimum found: x = ~w, f(x) = ~w~n~n', [B1, F1]),
+    writeln('--- Start at x = 10 ---'),
+    hill_climb(10, B2),
+    f(B2, F2),
+    format('Optimum found: x = ~w, f(x) = ~w~n', [B2, F2]).
+
+:- initialization((run, halt)).
+---- CODE END ----
+
+SAMPLE OUTPUT
+-------------
+--- Start at x = 0 ---
+x = 0   f(x) = 0
+x = 1   f(x) = 9
+x = 2   f(x) = 16
+x = 3   f(x) = 21
+x = 4   f(x) = 24
+x = 5   f(x) = 25
+Optimum found: x = 5, f(x) = 25
+
+--- Start at x = 10 ---
+x = 10   f(x) = 0
+x = 9   f(x) = 9
+x = 8   f(x) = 16
+x = 7   f(x) = 21
+x = 6   f(x) = 24
+x = 5   f(x) = 25
+Optimum found: x = 5, f(x) = 25
+
+EXPLANATION
+-----------
+- f/2 is the objective function; neighbour/2 generates the moves.
+- findall collects every neighbour with its value; max_member picks the pair
+  with the highest value.
+- If the best neighbour is better than the current state, the program moves to
+  it (recursion); otherwise the current state is the answer.
+- Because f(x) has a single peak, Hill Climbing finds the global maximum from
+  any start. With several peaks it can get stuck on a local maximum - see
+  Practical 10 (Simulated Annealing).
+
+RESULT
+------
+Hill Climbing found the maximum x = 5, f(x) = 25.

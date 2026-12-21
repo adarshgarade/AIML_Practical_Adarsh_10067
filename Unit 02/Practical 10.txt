@@ -1,0 +1,117 @@
+==============================================================
+UNIT - 02 | PRACTICAL 10
+Simulated Annealing vs Hill Climbing (Escaping Local Optima)
+==============================================================
+
+AIM
+---
+Implement Simulated Annealing in Prolog and compare its ability to escape
+local optima against plain Hill Climbing.
+
+THEORY
+------
+Simulated Annealing (SA) copies the cooling of metal. At each step it picks a
+RANDOM neighbour:
+  - if the neighbour is better, it is always accepted;
+  - if it is worse, it is accepted with probability  P = e^(delta / T)
+    (delta = new value - old value, a negative number; T = temperature).
+T starts high (many bad moves accepted) and is multiplied by a cooling rate
+(< 1) every step, so the search gradually behaves like Hill Climbing.
+
+Landscape (x = 0..14).  The value table has a LOCAL maximum at x = 4
+(value 10) and the GLOBAL maximum at x = 14 (value 25):
+
+  x    : 0  1  2  3  4  5  6  7  8  9  10 11 12 13 14
+  v(x) : 2  4  6  8  10 8  6  4  6  8  10 12 14 18 25
+
+---- CODE START (swi-prolog) ----
+:- use_module(library(random)).
+
+value(0, 2).  value(1, 4).  value(2, 6).  value(3, 8).  value(4, 10).
+value(5, 8).  value(6, 6).  value(7, 4).  value(8, 6).  value(9, 8).
+value(10,10). value(11,12). value(12,14). value(13,18). value(14,25).
+
+max_x(14).
+
+% ---------------- Hill Climbing ----------------
+hill_climb(X, Best) :-
+    value(X, VX),
+    findall(VN-N, ( neighbour(X, N), value(N, VN) ), L),
+    max_member(VB-B, L),
+    (   VB > VX -> hill_climb(B, Best) ; Best = X ).
+
+neighbour(X, N) :- N is X - 1, N >= 0.
+neighbour(X, N) :- max_x(M), N is X + 1, N =< M.
+
+% ---------------- Simulated Annealing ----------------
+random_neighbour(X, N) :-
+    random_between(0, 1, B),
+    N0 is X + 2 * B - 1,                  % X-1 or X+1
+    max_x(M),
+    (   N0 < 0 -> N = X ; N0 > M -> N = X ; N = N0 ).
+
+% sa(+Start, -Best)   T0 = 20, cooling rate = 0.995, stop when T < 0.05
+sa(Start, Best) :-
+    value(Start, V),
+    sa_loop(Start, V, Start, V, 20.0, Best).
+
+sa_loop(_, _, Best, _, T, Best) :- T < 0.05, !.
+sa_loop(X, V, B, BV, T, Best) :-
+    random_neighbour(X, N),
+    value(N, VN),
+    Delta is VN - V,
+    (   Delta >= 0
+    ->  Accept = yes
+    ;   P is exp(Delta / T),
+        random(R),
+        ( R < P -> Accept = yes ; Accept = no )
+    ),
+    (   Accept == yes -> X1 = N, V1 = VN ; X1 = X, V1 = V ),
+    (   V1 > BV -> B1 = X1, BV1 = V1 ; B1 = B, BV1 = BV ),
+    T1 is T * 0.995,
+    sa_loop(X1, V1, B1, BV1, T1, Best).
+
+% ---------------- Experiment ----------------
+count_global(0, _, 0) :- !.
+count_global(N, Start, Count) :-
+    sa(Start, B),
+    N1 is N - 1,
+    count_global(N1, Start, C1),
+    ( B =:= 14 -> Count is C1 + 1 ; Count = C1 ).
+
+run :-
+    set_random(seed(7)),                   % fixed seed -> repeatable output
+    hill_climb(0, HB), value(HB, HV),
+    format('Hill Climbing from x=0 : stops at x=~w, value=~w~n', [HB, HV]),
+    sa(0, SB), value(SB, SV),
+    format('Simulated Annealing    : best x=~w, value=~w~n', [SB, SV]),
+    count_global(50, 0, Count),
+    format('SA reached the global maximum in ~w of 50 runs~n', [Count]),
+    writeln('Hill Climbing reached the global maximum in 0 of 50 runs (it is deterministic).').
+
+:- initialization((run, halt)).
+---- CODE END ----
+
+SAMPLE OUTPUT
+-------------
+Hill Climbing from x=0 : stops at x=4, value=10
+Simulated Annealing    : best x=14, value=25
+SA reached the global maximum in 48 of 50 runs
+Hill Climbing reached the global maximum in 0 of 50 runs (it is deterministic).
+(Because SA is random, the exact count can differ on another machine or with
+another seed. Hill Climbing always gives the same answer.)
+
+EXPLANATION
+-----------
+- Hill Climbing from x = 0 climbs 0 -> 1 -> 2 -> 3 -> 4. At x = 4 both
+  neighbours (8) are lower than 10, so it STOPS at the local maximum.
+- Simulated Annealing can accept a downhill move such as 10 -> 8 when the
+  temperature is high, cross the valley between x = 4 and x = 10, and then
+  climb to the global maximum at x = 14.
+- As T falls, the chance of accepting bad moves  e^(delta/T)  falls, so SA
+  settles down at the end.
+- We also remember the best state seen so far (B, BV).
+
+RESULT
+------
+Simulated Annealing escaped the local optimum that traps Hill Climbing.

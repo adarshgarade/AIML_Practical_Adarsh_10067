@@ -1,0 +1,108 @@
+==============================================================
+UNIT - 02 | PRACTICAL 7
+Greedy Best-First Search (Heuristic Search)
+==============================================================
+
+AIM
+---
+Implement Greedy Best-First Search in Prolog using a heuristic function to
+guide node expansion towards the goal.
+
+THEORY
+------
+Greedy Best-First Search always expands the node that LOOKS closest to the
+goal, i.e. the node with the smallest heuristic value h(n).
+    evaluation function:  f(n) = h(n)
+It is fast, but it is neither optimal nor complete in general because it
+ignores the cost already paid to reach a node.
+
+Graph (undirected, edge costs in brackets) and heuristic values:
+
+        s --(1)-- a --(2)-- c --(3)-- g
+        |         |                  |
+       (4)       (6)                (5)
+        |         |                  |
+        b ------------------------- (b-g)
+                  d
+
+  Edges : s-a(1), s-b(4), a-c(2), a-d(6), b-g(5), c-g(3)
+  h(s)=5  h(a)=3  h(b)=1  h(c)=2  h(d)=5  h(g)=0
+
+---- CODE START (swi-prolog) ----
+% edge(Node1, Node2, Cost)
+edge(s, a, 1).
+edge(s, b, 4).
+edge(a, c, 2).
+edge(a, d, 6).
+edge(b, g, 5).
+edge(c, g, 3).
+
+connected(X, Y, C) :- edge(X, Y, C).
+connected(X, Y, C) :- edge(Y, X, C).
+
+% Heuristic: estimated distance to goal g
+h(s, 5).
+h(a, 3).
+h(b, 1).
+h(c, 2).
+h(d, 5).
+h(g, 0).
+
+% greedy(Start, Goal, Path, Cost)
+greedy(Start, Goal, Path, Cost) :-
+    h(Start, H0),
+    greedy_loop([H0-[Start]], Goal, [Start], RevPath),
+    reverse(RevPath, Path),
+    path_cost(Path, Cost).
+
+% Open list = list of H-ReversedPath, kept sorted by H (smallest first)
+greedy_loop([_-[Goal|Rest]|_], Goal, _, [Goal|Rest]) :- !.
+greedy_loop([H-[Node|Rest]|Open], Goal, Seen, Path) :-
+    format('Expanding ~w  (h = ~w)~n', [Node, H]),
+    findall(Hn-[Next, Node|Rest],
+            ( connected(Node, Next, _),
+              \+ memberchk(Next, Seen),
+              h(Next, Hn) ),
+            Children),
+    findall(N, member(_-[N|_], Children), NewNodes),
+    append(Seen, NewNodes, Seen1),
+    append(Open, Children, Open1),
+    keysort(Open1, Sorted),                 % smallest h first
+    greedy_loop(Sorted, Goal, Seen1, Path).
+
+path_cost([_], 0).
+path_cost([X, Y|T], C) :-
+    connected(X, Y, C1),
+    path_cost([Y|T], C2),
+    C is C1 + C2.
+
+run :-
+    greedy(s, g, Path, Cost),
+    format('Greedy path : ~w~n', [Path]),
+    format('Path cost   : ~w~n', [Cost]).
+
+:- initialization((run, halt)).
+---- CODE END ----
+
+SAMPLE OUTPUT
+-------------
+Expanding s  (h = 5)
+Expanding b  (h = 1)
+Greedy path : [s,b,g]
+Path cost   : 9
+
+EXPLANATION
+-----------
+1. The open list starts with the start node s.
+2. Each time, the node with the LOWEST h value is expanded (keysort keeps the
+   list ordered by h).
+3. From s the neighbours are a (h=3) and b (h=1). b looks closer, so greedy
+   picks b and then goes straight to the goal g.
+4. Greedy returns s -> b -> g with cost 9, but the cheapest path is
+   s -> a -> c -> g with cost 6 (see Practical 8, A*).  This shows that
+   Greedy Best-First Search is fast but NOT optimal.
+
+RESULT
+------
+Greedy Best-First Search was implemented; it reached the goal quickly but did
+not return the optimal path.

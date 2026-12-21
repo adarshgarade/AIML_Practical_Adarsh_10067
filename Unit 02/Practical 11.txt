@@ -1,0 +1,90 @@
+==============================================================
+UNIT - 02 | PRACTICAL 11
+Map-Coloring Problem as a CSP (Backtracking Search)
+==============================================================
+
+AIM
+---
+Represent the Map-Coloring problem in Prolog as a Constraint Satisfaction
+Problem (CSP) and solve it using backtracking search.
+
+THEORY
+------
+A CSP has  VARIABLES, DOMAINS and CONSTRAINTS.
+  Variables   : the regions of Australia (wa, nt, sa, q, nsw, v, t)
+  Domains     : {red, green, blue}
+  Constraints : two neighbouring regions must not have the same colour.
+Backtracking assigns one variable at a time; if a colour breaks a constraint
+Prolog automatically BACKTRACKS and tries the next colour.
+
+Neighbours: wa-nt, wa-sa, nt-sa, nt-q, sa-q, sa-nsw, sa-v, q-nsw, nsw-v
+(t = Tasmania has no neighbours)
+
+---- CODE START (swi-prolog) ----
+color(red).
+color(green).
+color(blue).
+
+regions([wa, nt, sa, q, nsw, v, t]).
+
+adjacent(wa, nt).   adjacent(wa, sa).   adjacent(nt, sa).
+adjacent(nt, q).    adjacent(sa, q).    adjacent(sa, nsw).
+adjacent(sa, v).    adjacent(q, nsw).   adjacent(nsw, v).
+
+neighbours(X, Y) :- adjacent(X, Y) ; adjacent(Y, X).
+
+% conflict(Region, Colour, PartialAssignment)
+conflict(R, C, Assigned) :-
+    member(N-C, Assigned),
+    neighbours(R, N).
+
+% Backtracking search
+assign([], Assignment, Assignment).
+assign([R|Rest], Assigned, Result) :-
+    color(C),
+    \+ conflict(R, C, Assigned),
+    assign(Rest, [R-C|Assigned], Result).
+
+solve(Solution) :-
+    regions(Rs),
+    assign(Rs, [], Rev),
+    reverse(Rev, Solution).
+
+run :-
+    solve(S),
+    writeln('First solution:'),
+    forall(member(R-C, S), format('  ~w = ~w~n', [R, C])),
+    findall(X, solve(X), All),
+    length(All, N),
+    format('Total number of valid colourings with 3 colours: ~w~n', [N]).
+
+:- initialization((run, halt)).
+---- CODE END ----
+
+SAMPLE OUTPUT
+-------------
+First solution:
+  wa = red
+  nt = green
+  sa = blue
+  q = red
+  nsw = green
+  v = red
+  t = red
+Total number of valid colourings with 3 colours: 18
+
+EXPLANATION
+-----------
+- assign/3 picks a colour C for the next region R, checks that no already
+  coloured neighbour has C (the constraint), and then continues with the
+  remaining regions.
+- If a region has no legal colour, the call fails and Prolog backtracks to the
+  previous region and tries a different colour - this is backtracking search.
+- sa (South Australia) touches 5 regions, so wa, nt and sa must all differ,
+  which uses the three colours; q, nsw and v are then forced.
+- Tasmania is free, so each of the 6 colourings of the mainland gives 3
+  choices for t: 6 x 3 = 18 solutions.
+
+RESULT
+------
+The map-colouring CSP was solved with backtracking search.

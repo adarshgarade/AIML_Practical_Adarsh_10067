@@ -1,0 +1,101 @@
+==============================================================
+UNIT - 02 | PRACTICAL 12
+N-Queens Problem using Backtracking
+==============================================================
+
+AIM
+---
+Implement the N-Queens problem in Prolog using backtracking, ensuring that no
+two queens attack each other.
+
+THEORY
+------
+Place N queens on an N x N chessboard so that no two share a row, a column or
+a diagonal.
+Representation: a list of N numbers, each number is the COLUMN of one queen and
+each queen sits in its own row (the list is built from the last row to the
+first, which does not change the validity of the board). Using a permutation
+of 1..N guarantees different columns; the program only has to check DIAGONALS.
+Two queens in rows r1, r2 and columns c1, c2 attack diagonally when
+        |c1 - c2| = |r1 - r2|
+
+---- CODE START (swi-prolog) ----
+% queens(+N, -Queens)
+queens(N, Queens) :-
+    numlist(1, N, Columns),
+    place(Columns, [], Queens).
+
+% place(+UnplacedColumns, +SafeQueensSoFar, -Result)
+place([], Queens, Queens).
+place(Unplaced, Safe, Queens) :-
+    select(Q, Unplaced, Rest),            % choose a column (backtrack point)
+    no_attack(Q, Safe, 1),
+    place(Rest, [Q|Safe], Queens).
+
+% no_attack(+NewQueen, +PlacedQueens, +RowDistance)
+no_attack(_, [], _).
+no_attack(Q, [Q1|Rest], D) :-
+    Q =\= Q1 + D,
+    Q =\= Q1 - D,
+    D1 is D + 1,
+    no_attack(Q, Rest, D1).
+
+% Print the board
+print_board(Queens) :-
+    length(Queens, N),
+    forall(member(Q, Queens),
+           ( forall(between(1, N, Col),
+                    ( Col =:= Q -> write('Q ') ; write('. ') )),
+             nl )).
+
+run :-
+    queens(4, Q4),
+    format('4-Queens solution : ~w~n', [Q4]),
+    print_board(Q4),
+    nl,
+    queens(8, Q8),
+    format('8-Queens solution : ~w~n', [Q8]),
+    print_board(Q8),
+    nl,
+    findall(S, queens(4, S), L4), length(L4, N4),
+    findall(S, queens(6, S), L6), length(L6, N6),
+    findall(S, queens(8, S), L8), length(L8, N8),
+    format('Number of solutions: N=4 -> ~w, N=6 -> ~w, N=8 -> ~w~n', [N4, N6, N8]).
+
+:- initialization((run, halt)).
+---- CODE END ----
+
+SAMPLE OUTPUT
+-------------
+4-Queens solution : [3,1,4,2]
+. . Q .
+Q . . .
+. . . Q
+. Q . .
+
+8-Queens solution : [4,2,7,3,6,8,5,1]
+. . . Q . . . .
+. Q . . . . . .
+. . . . . . Q .
+. . Q . . . . .
+. . . . . Q . .
+. . . . . . . Q
+. . . . Q . . .
+Q . . . . . . .
+
+Number of solutions: N=4 -> 2, N=6 -> 4, N=8 -> 92
+
+EXPLANATION
+-----------
+- place/3 selects an unused column Q for the next row. no_attack/3 compares Q
+  with every queen already placed: D is how many rows apart they are, so the
+  queen at column Q1 attacks the new one diagonally if Q = Q1 + D or Q = Q1 - D.
+- If no column is safe for a row, the call fails and Prolog backtracks: it
+  moves the previous queen and tries again.
+- Known solution counts: 4 -> 2, 6 -> 4, 8 -> 92.
+- Each printed row has exactly one Q; each column and each diagonal has at
+  most one Q.
+
+RESULT
+------
+The N-Queens problem was solved using backtracking.
