@@ -1,0 +1,150 @@
+==============================================================
+UNIT - 03 | PRACTICAL 17
+Legal Eligibility Checker (Voting, Driving, Employment)
+==============================================================
+
+AIM
+---
+Write a Python program for a Legal Eligibility Checker that determines voting,
+driving or employment eligibility using rule-based reasoning.
+
+THEORY
+------
+Each legal requirement is written as an IF-THEN rule. A person is ELIGIBLE only
+if ALL the rules of that category are satisfied; otherwise the program lists
+exactly which rules failed.
+
+Rules used (simplified, typical Indian rules - change them as needed):
+  VOTING      : age >= 18 ; citizen of India ; name on the electoral roll
+  DRIVING     : age >= 18 ; passed the driving test ; vision test passed
+                (geared vehicle / car)
+  EMPLOYMENT  : age >= 18 (age >= 14 for non-hazardous work) ;
+                has a valid ID proof ; has the required education level
+
+---- CODE START (python) ----
+import sys
+
+# ---------------------------------------------------------------
+# Rules: each rule = (description, function(person) -> True/False)
+# ---------------------------------------------------------------
+VOTING_RULES = [
+    ("age is 18 or above",           lambda p: p["age"] >= 18),
+    ("is a citizen of India",        lambda p: p["citizen"]),
+    ("is on the electoral roll",     lambda p: p["registered_voter"]),
+]
+
+DRIVING_RULES = [
+    ("age is 18 or above",           lambda p: p["age"] >= 18),
+    ("has passed the driving test",  lambda p: p["passed_driving_test"]),
+    ("has passed the vision test",   lambda p: p["vision_ok"]),
+]
+
+EMPLOYMENT_RULES = [
+    ("age is 18 or above (14+ for non-hazardous jobs)",
+        lambda p: p["age"] >= 18 or (p["age"] >= 14 and not p["hazardous_job"])),
+    ("has a valid ID proof",         lambda p: p["has_id"]),
+    ("has the required education",   lambda p: p["education_ok"]),
+]
+
+CATEGORIES = {
+    "Voting": VOTING_RULES,
+    "Driving licence": DRIVING_RULES,
+    "Employment": EMPLOYMENT_RULES,
+}
+
+
+def check(person, rules):
+    failed = [desc for desc, test in rules if not test(person)]
+    return (len(failed) == 0), failed
+
+
+def report(person):
+    print(f"Person: {person['name']}  (age {person['age']})")
+    for category, rules in CATEGORIES.items():
+        ok, failed = check(person, rules)
+        if ok:
+            print(f"   {category:<16}: ELIGIBLE")
+        else:
+            print(f"   {category:<16}: NOT ELIGIBLE  -> failed: " + "; ".join(failed))
+    print()
+
+
+def make_person(name, age, citizen=True, registered_voter=False,
+                passed_driving_test=False, vision_ok=True, has_id=True,
+                education_ok=True, hazardous_job=False):
+    return dict(name=name, age=age, citizen=citizen,
+                registered_voter=registered_voter,
+                passed_driving_test=passed_driving_test, vision_ok=vision_ok,
+                has_id=has_id, education_ok=education_ok,
+                hazardous_job=hazardous_job)
+
+
+def ask_yes_no(text):
+    return input(text + " (y/n): ").strip().lower().startswith("y")
+
+
+def interactive():
+    name = input("Name: ")
+    age = int(input("Age: "))
+    p = make_person(
+        name, age,
+        citizen=ask_yes_no("Citizen of India?"),
+        registered_voter=ask_yes_no("Name on electoral roll?"),
+        passed_driving_test=ask_yes_no("Passed driving test?"),
+        vision_ok=ask_yes_no("Passed vision test?"),
+        has_id=ask_yes_no("Has valid ID proof?"),
+        education_ok=ask_yes_no("Has required education?"),
+        hazardous_job=ask_yes_no("Is the job hazardous?"))
+    report(p)
+
+
+if __name__ == "__main__":
+    if "-i" in sys.argv:
+        interactive()
+    else:
+        report(make_person("Anil",  25, registered_voter=True, passed_driving_test=True))
+        report(make_person("Sneha", 17, registered_voter=False))
+        report(make_person("Ravi",  16, passed_driving_test=False, hazardous_job=False))
+        report(make_person("John",  30, citizen=False, passed_driving_test=True,
+                           vision_ok=False, has_id=False))
+---- CODE END ----
+
+SAMPLE OUTPUT
+-------------
+Person: Anil  (age 25)
+   Voting          : ELIGIBLE
+   Driving licence : ELIGIBLE
+   Employment      : ELIGIBLE
+
+Person: Sneha  (age 17)
+   Voting          : NOT ELIGIBLE  -> failed: age is 18 or above; is on the electoral roll
+   Driving licence : NOT ELIGIBLE  -> failed: age is 18 or above; has passed the driving test
+   Employment      : ELIGIBLE
+
+Person: Ravi  (age 16)
+   Voting          : NOT ELIGIBLE  -> failed: age is 18 or above; is on the electoral roll
+   Driving licence : NOT ELIGIBLE  -> failed: age is 18 or above; has passed the driving test
+   Employment      : ELIGIBLE
+
+Person: John  (age 30)
+   Voting          : NOT ELIGIBLE  -> failed: is a citizen of India; is on the electoral roll
+   Driving licence : NOT ELIGIBLE  -> failed: has passed the vision test
+   Employment      : NOT ELIGIBLE  -> failed: has a valid ID proof
+
+(Run with  python practical17.py -i  to type in your own details.)
+
+EXPLANATION
+-----------
+- Every rule is a pair (text, test). The test is a small function that takes
+  the person's data and returns True or False.
+- check() evaluates all rules of one category and collects the ones that
+  fail; the person is eligible when the list of failed rules is empty.
+- This is rule-based reasoning: the knowledge (laws) is kept separate from the
+  inference engine (check/report), so a rule can be changed without touching
+  the code that uses it.
+- The employment rule shows an OR inside a rule: 18+, or 14+ when the job is
+  not hazardous.
+
+RESULT
+------
+The program correctly decided voting, driving and employment eligibility.

@@ -1,0 +1,167 @@
+==============================================================
+UNIT - 03 | PRACTICAL 16
+Semantic Network and Forward Chaining (Python)
+==============================================================
+
+AIM
+---
+Write a Python program to represent knowledge using a Semantic Network (as a
+graph / dictionary) and infer new facts using Forward Chaining.
+
+THEORY
+------
+A SEMANTIC NETWORK is a graph: nodes are concepts, labelled edges are
+relations such as is_a, has, can, color.
+        Tweety --is_a--> Canary --is_a--> Bird --is_a--> Animal
+FORWARD CHAINING starts from the known facts and applies rules again and again
+(data-driven reasoning) until no new fact can be derived.
+
+Rules used (?x ?y ?z ?p ?a are variables):
+  R1 (transitivity) : ?x is_a ?y  AND  ?y is_a ?z   ->  ?x is_a ?z
+  R2 (inherit has)  : ?x is_a ?y  AND  ?y has ?p    ->  ?x has ?p
+  R3 (inherit can)  : ?x is_a ?y  AND  ?y can ?a    ->  ?x can ?a
+
+---- CODE START (python) ----
+# ---------------------------------------------------------------
+# Semantic network stored as a dictionary of dictionaries
+# network[node][relation] = list of nodes it points to
+# ---------------------------------------------------------------
+network = {
+    "Animal": {"has": ["Skin"], "can": ["Breathe"]},
+    "Bird":   {"is_a": ["Animal"], "has": ["Wings"], "can": ["Fly"]},
+    "Fish":   {"is_a": ["Animal"], "has": ["Gills"], "can": ["Swim"]},
+    "Canary": {"is_a": ["Bird"], "color": ["Yellow"], "can": ["Sing"]},
+    "Tweety": {"is_a": ["Canary"]},
+    "Nemo":   {"is_a": ["Fish"], "color": ["Orange"]},
+}
+
+
+def network_to_facts(net):
+    return {(s, r, o) for s, rels in net.items() for r, objs in rels.items() for o in objs}
+
+
+# ---------------------------------------------------------------
+# Rules: (name, [condition patterns], conclusion pattern)
+# ---------------------------------------------------------------
+RULES = [
+    ("R1 transitivity", [("?x", "is_a", "?y"), ("?y", "is_a", "?z")], ("?x", "is_a", "?z")),
+    ("R2 inherit has",  [("?x", "is_a", "?y"), ("?y", "has", "?p")],  ("?x", "has", "?p")),
+    ("R3 inherit can",  [("?x", "is_a", "?y"), ("?y", "can", "?a")],  ("?x", "can", "?a")),
+]
+
+
+def match(conditions, facts, binding):
+    """Yield every variable binding that satisfies all conditions."""
+    if not conditions:
+        yield binding
+        return
+    first, rest = conditions[0], conditions[1:]
+    for fact in facts:
+        b = dict(binding)
+        ok = True
+        for pattern, value in zip(first, fact):
+            if pattern.startswith("?"):
+                if b.setdefault(pattern, value) != value:
+                    ok = False
+                    break
+            elif pattern != value:
+                ok = False
+                break
+        if ok:
+            yield from match(rest, facts, b)
+
+
+def forward_chain(facts):
+    facts = set(facts)
+    derived = []                                   # (fact, rule) in order
+    round_no = 0
+    while True:
+        round_no += 1
+        new_found = []
+        for name, conditions, conclusion in RULES:
+            for b in match(conditions, sorted(facts), {}):
+                new_fact = tuple(b.get(t, t) for t in conclusion)
+                if new_fact not in facts and new_fact not in [f for f, _, _ in new_found]:
+                    new_found.append((new_fact, name, round_no))
+        if not new_found:
+            break
+        for fact, name, r in new_found:
+            facts.add(fact)
+            derived.append((fact, name, r))
+    return facts, derived
+
+
+if __name__ == "__main__":
+    facts = network_to_facts(network)
+    print(f"Initial facts in the semantic network: {len(facts)}")
+    print()
+    all_facts, derived = forward_chain(facts)
+
+    print("NEW FACTS INFERRED BY FORWARD CHAINING")
+    for (s, r, o), rule, rnd in derived:
+        print(f"  round {rnd}: {s} {r} {o}    <- {rule}")
+    print(f"\nTotal facts after inference: {len(all_facts)}\n")
+
+    print("QUERIES")
+    queries = [("Tweety", "has", "Wings"), ("Tweety", "can", "Fly"),
+               ("Tweety", "has", "Skin"), ("Nemo", "can", "Swim"),
+               ("Nemo", "can", "Fly")]
+    for q in queries:
+        print(f"  {q[0]} {q[1]} {q[2]} ?  ->  {'YES' if q in all_facts else 'NO'}")
+---- CODE END ----
+
+SAMPLE OUTPUT
+-------------
+Initial facts in the semantic network: 14
+
+NEW FACTS INFERRED BY FORWARD CHAINING
+  round 1: Canary is_a Animal    <- R1 transitivity
+  round 1: Nemo is_a Animal    <- R1 transitivity
+  round 1: Tweety is_a Bird    <- R1 transitivity
+  round 1: Bird has Skin    <- R2 inherit has
+  round 1: Canary has Wings    <- R2 inherit has
+  round 1: Fish has Skin    <- R2 inherit has
+  round 1: Nemo has Gills    <- R2 inherit has
+  round 1: Bird can Breathe    <- R3 inherit can
+  round 1: Canary can Fly    <- R3 inherit can
+  round 1: Fish can Breathe    <- R3 inherit can
+  round 1: Nemo can Swim    <- R3 inherit can
+  round 1: Tweety can Sing    <- R3 inherit can
+  round 2: Tweety is_a Animal    <- R1 transitivity
+  round 2: Canary has Skin    <- R2 inherit has
+  round 2: Nemo has Skin    <- R2 inherit has
+  round 2: Tweety has Skin    <- R2 inherit has
+  round 2: Tweety has Wings    <- R2 inherit has
+  round 2: Canary can Breathe    <- R3 inherit can
+  round 2: Nemo can Breathe    <- R3 inherit can
+  round 2: Tweety can Breathe    <- R3 inherit can
+  round 2: Tweety can Fly    <- R3 inherit can
+
+Total facts after inference: 35
+
+QUERIES
+  Tweety has Wings ?  ->  YES
+  Tweety can Fly ?  ->  YES
+  Tweety has Skin ?  ->  YES
+  Nemo can Swim ?  ->  YES
+  Nemo can Fly ?  ->  NO
+
+EXPLANATION
+-----------
+- The dictionary is the semantic network: each key is a node and each inner
+  key is the label of an outgoing edge.
+- network_to_facts() flattens it into (subject, relation, object) triples.
+- match() is a small pattern matcher: it tries to satisfy all condition
+  patterns of a rule with one consistent binding of the variables.
+- forward_chain() fires all rules repeatedly. Round 1 derives facts such as
+  "Tweety is_a Bird"; round 2 uses those new facts to derive inherited
+  properties, until nothing new appears (a fixed point).
+- This is INHERITANCE: Tweety can Fly and has Wings because a Canary is a
+  Bird, and Tweety has Skin because a Bird is an Animal.
+- "Nemo can Fly" is NO because nothing in the network (or derived from it)
+  says that Nemo, Fish or Animal can fly (closed-world assumption: a fact that
+  cannot be derived is treated as false).
+
+RESULT
+------
+New facts were inferred from the semantic network using forward chaining.

@@ -1,0 +1,146 @@
+==============================================================
+UNIT - 03 | PRACTICAL 14
+University Course Advisory System (Elective Recommendation)
+==============================================================
+
+AIM
+---
+Write a Python program for a University Course Advisory system that
+recommends elective courses based on student interests and skills.
+
+THEORY
+------
+Each course is described by the INTERESTS it fits and the SKILLS it needs.
+A simple rule-based scoring is used:
+    score = 2 x (matching interests) + 1 x (matching skills)
+A course is recommended only if at least one interest matches. The student is
+also told which prerequisite skills are still missing.
+
+---- CODE START (python) ----
+COURSES = {
+    "Machine Learning":
+        {"interests": {"ai", "data science", "statistics"},
+         "skills": {"python", "math"}},
+    "Natural Language Processing":
+        {"interests": {"ai", "languages", "data science"},
+         "skills": {"python", "math"}},
+    "Data Visualization":
+        {"interests": {"data science", "design", "statistics"},
+         "skills": {"python", "statistics"}},
+    "Web Development":
+        {"interests": {"web", "design", "startups"},
+         "skills": {"html", "javascript"}},
+    "Mobile App Development":
+        {"interests": {"design", "startups", "web"},
+         "skills": {"java", "javascript"}},
+    "Cyber Security":
+        {"interests": {"security", "networks", "ethical hacking"},
+         "skills": {"networking", "linux"}},
+    "Cloud Computing":
+        {"interests": {"networks", "startups", "devops"},
+         "skills": {"linux", "networking"}},
+}
+
+
+def recommend(interests, skills, top_n=3):
+    interests = {i.lower() for i in interests}
+    skills = {s.lower() for s in skills}
+    results = []
+    for course, info in COURSES.items():
+        matched_interests = interests & info["interests"]
+        matched_skills = skills & info["skills"]
+        if not matched_interests:
+            continue                                   # rule: need an interest match
+        score = 2 * len(matched_interests) + len(matched_skills)
+        missing = info["skills"] - skills
+        results.append((score, course, matched_interests, matched_skills, missing))
+    results.sort(key=lambda r: (-r[0], r[1]))          # best score first
+    return results[:top_n]
+
+
+def advise(name, interests, skills):
+    print(f"Student : {name}")
+    print(f"Interests: {', '.join(sorted(interests))}")
+    print(f"Skills   : {', '.join(sorted(skills))}")
+    recs = recommend(interests, skills)
+    if not recs:
+        print("  No suitable elective found. Try adding more interests.\n")
+        return
+    print("  Recommended electives:")
+    for rank, (score, course, mi, ms, missing) in enumerate(recs, 1):
+        print(f"   {rank}. {course}  (score {score})")
+        print(f"      matches interests: {', '.join(sorted(mi))}")
+        if missing:
+            print(f"      skills to learn first: {', '.join(sorted(missing))}")
+        else:
+            print("      you already have all required skills")
+    print()
+
+
+if __name__ == "__main__":
+    advise("Aman",  {"AI", "Data Science"},       {"Python", "Math"})
+    advise("Priya", {"Web", "Design"},            {"HTML"})
+    advise("Rahul", {"Security", "Networks"},     {"Linux"})
+    advise("Meera", {"Music"},                    {"Guitar"})
+---- CODE END ----
+
+SAMPLE OUTPUT
+-------------
+Student : Aman
+Interests: AI, Data Science
+Skills   : Math, Python
+  Recommended electives:
+   1. Machine Learning  (score 6)
+      matches interests: ai, data science
+      you already have all required skills
+   2. Natural Language Processing  (score 6)
+      matches interests: ai, data science
+      you already have all required skills
+   3. Data Visualization  (score 3)
+      matches interests: data science
+      skills to learn first: statistics
+
+Student : Priya
+Interests: Design, Web
+Skills   : HTML
+  Recommended electives:
+   1. Web Development  (score 5)
+      matches interests: design, web
+      skills to learn first: javascript
+   2. Mobile App Development  (score 4)
+      matches interests: design, web
+      skills to learn first: java, javascript
+   3. Data Visualization  (score 2)
+      matches interests: design
+      skills to learn first: python, statistics
+
+Student : Rahul
+Interests: Networks, Security
+Skills   : Linux
+  Recommended electives:
+   1. Cyber Security  (score 5)
+      matches interests: networks, security
+      skills to learn first: networking
+   2. Cloud Computing  (score 3)
+      matches interests: networks
+      skills to learn first: networking
+
+Student : Meera
+Interests: Music
+Skills   : Guitar
+  No suitable elective found. Try adding more interests.
+
+EXPLANATION
+-----------
+- COURSES is the knowledge base: every course lists related interests and
+  required skills.
+- recommend() uses set intersection (&) to find matches and set difference (-)
+  to find the missing prerequisite skills.
+- The IF-THEN rule is "IF at least one interest matches THEN consider the
+  course"; the score decides the ranking.
+- Meera's interests match no course, so the system correctly says that no
+  elective was found.
+
+RESULT
+------
+The advisory system recommended suitable electives for each student.

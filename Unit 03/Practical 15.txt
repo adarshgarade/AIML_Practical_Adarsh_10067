@@ -1,0 +1,313 @@
+==============================================================
+UNIT - 03 | PRACTICAL 15
+Resolution Principle and Unification in First Order Logic (Python)
+==============================================================
+
+AIM
+---
+Write a Python program to apply the Resolution Principle and Unification to
+prove a theorem in First Order Logic.
+
+THEORY
+------
+1. UNIFICATION finds a substitution that makes two expressions identical.
+      Unify(Knows(John, x), Knows(y, Mother(y)))  ->  {y: John, x: Mother(John)}
+2. RESOLUTION is a refutation method:
+      a) convert all statements to Conjunctive Normal Form (clauses);
+      b) NEGATE the goal and add it to the knowledge base;
+      c) repeatedly resolve pairs of clauses that contain complementary
+         literals (P and ~P) that can be unified;
+      d) if the EMPTY clause [] is produced, there is a contradiction, so the
+         goal is PROVED.
+
+Notation used in the program
+  variables  : names starting with '?'   (?x)
+  constants  : Socrates, Ravi ...
+  literal    : (True, "Human", ("Socrates",))  means  Human(Socrates)
+               (False, ...) means the negation  ~Human(Socrates)
+
+---- CODE START (python) ----
+from itertools import count
+
+# ---------------------------------------------------------------
+# Terms and unification
+# ---------------------------------------------------------------
+def is_var(t):
+    return isinstance(t, str) and t.startswith("?")
+
+
+def substitute(t, theta):
+    if is_var(t):
+        return substitute(theta[t], theta) if t in theta else t
+    if isinstance(t, tuple):
+        return tuple(substitute(a, theta) for a in t)
+    return t
+
+
+def occurs(v, t, theta):
+    if v == t:
+        return True
+    if is_var(t) and t in theta:
+        return occurs(v, theta[t], theta)
+    if isinstance(t, tuple):
+        return any(occurs(v, a, theta) for a in t)
+    return False
+
+
+def unify_var(v, x, theta):
+    if v in theta:
+        return unify(theta[v], x, theta)
+    if is_var(x) and x in theta:
+        return unify(v, theta[x], theta)
+    if occurs(v, x, theta):
+        return None
+    new = dict(theta)
+    new[v] = x
+    return new
+
+
+def unify(x, y, theta):
+    if theta is None:
+        return None
+    if x == y:
+        return theta
+    if is_var(x):
+        return unify_var(x, y, theta)
+    if is_var(y):
+        return unify_var(y, x, theta)
+    if isinstance(x, tuple) and isinstance(y, tuple) and len(x) == len(y):
+        for a, b in zip(x, y):
+            theta = unify(a, b, theta)
+            if theta is None:
+                return None
+        return theta
+    return None
+
+
+def resolved(theta):
+    return {v: substitute(t, theta) for v, t in theta.items()}
+
+
+def show_term(t):
+    """Readable text for a term: Mother(John), x, John ..."""
+    if isinstance(t, tuple):                       # function term: (name, args...)
+        return t[0] + "(" + ", ".join(show_term(a) for a in t[1:]) + ")"
+    return t[1:] if is_var(t) else t
+
+
+# ---------------------------------------------------------------
+# Literals and clauses
+# ---------------------------------------------------------------
+def lit_str(l):
+    sign, pred, args = l
+    body = pred + "(" + ", ".join(a[1:] if is_var(a) else str(a) for a in args) + ")"
+    return body if sign else "~" + body
+
+
+def clause_str(c):
+    return " v ".join(sorted(lit_str(l) for l in c)) if c else "[] (empty clause)"
+
+
+def apply_lit(l, theta):
+    sign, pred, args = l
+    return (sign, pred, tuple(substitute(a, theta) for a in args))
+
+
+def canonical(clause):
+    """Rename variables to ?v0, ?v1 ... so that equal clauses look equal."""
+    lits = sorted(clause, key=lambda l: (l[1], l[0], len(l[2])))
+    mapping = {}
+    out = []
+    for sign, pred, args in lits:
+        new_args = []
+        for a in args:
+            if is_var(a):
+                mapping.setdefault(a, f"?v{len(mapping)}")
+                new_args.append(mapping[a])
+            else:
+                new_args.append(a)
+        out.append((sign, pred, tuple(new_args)))
+    return frozenset(out)
+
+
+def rename(clause, tag):
+    def r(t):
+        if is_var(t):
+            return f"{t}_{tag}"
+        if isinstance(t, tuple):
+            return tuple(r(a) for a in t)
+        return t
+    return frozenset((s, p, tuple(r(a) for a in args)) for s, p, args in clause)
+
+
+def resolvents(c1, c2, tag):
+    c1, c2 = rename(c1, f"a{tag}"), rename(c2, f"b{tag}")
+    found = []
+    for l1 in c1:
+        for l2 in c2:
+            if l1[0] != l2[0] and l1[1] == l2[1] and len(l1[2]) == len(l2[2]):
+                theta = unify(l1[2], l2[2], {})
+                if theta is None:
+                    continue
+                rest = (c1 - {l1}) | (c2 - {l2})
+                new = frozenset(apply_lit(l, theta) for l in rest)
+                if any((not s, p, a) in new for s, p, a in new):
+                    continue                              # tautology
+                found.append((canonical(new), resolved(theta)))
+    return found
+
+
+# ---------------------------------------------------------------
+# Resolution refutation
+# ---------------------------------------------------------------
+def prove(kb, negated_goal, limit=300):
+    clauses = [canonical(c) for c in kb] + [canonical(negated_goal)]
+    origin = {i: ("given", None, None) for i in range(len(kb))}
+    origin[len(kb)] = ("negated goal", None, None)
+    index = {c: i for i, c in enumerate(clauses)}
+    tag = count()
+    i = 0
+    while i < len(clauses):
+        for j in range(i):
+            for new, theta in resolvents(clauses[i], clauses[j], next(tag)):
+                if new in index:
+                    continue
+                clauses.append(new)
+                k = len(clauses) - 1
+                index[new] = k
+                origin[k] = ("resolve", j, i)
+                if not new:
+                    return clauses, origin, k
+                if len(clauses) > limit:
+                    return clauses, origin, None
+        i += 1
+    return clauses, origin, None
+
+
+def print_proof(clauses, origin, goal_index):
+    needed, stack = set(), [goal_index]
+    while stack:
+        n = stack.pop()
+        if n in needed:
+            continue
+        needed.add(n)
+        kind, a, b = origin[n]
+        if kind == "resolve":
+            stack += [a, b]
+    for n in sorted(needed):
+        kind, a, b = origin[n]
+        note = kind if kind != "resolve" else f"resolve [{a + 1}] and [{b + 1}]"
+        print(f"  [{n + 1}] {clause_str(clauses[n])}    ({note})")
+
+
+def run_theorem(title, kb, negated_goal, statement):
+    print("=" * 62)
+    print(title)
+    print("Prove:", statement)
+    clauses, origin, goal = prove(kb, negated_goal)
+    if goal is None:
+        print("Result: the goal could NOT be proved (no empty clause derived).\n")
+    else:
+        print_proof(clauses, origin, goal)
+        print("Empty clause reached -> contradiction -> THEOREM PROVED.\n")
+
+
+if __name__ == "__main__":
+    # ---------- Unification demos ----------
+    print("UNIFICATION EXAMPLES")
+    tests = [
+        ("Knows(John, x)  with  Knows(y, Mother(y))",
+         ("John", "?x"), ("?y", ("Mother", "?y"))),
+        ("P(x, B)  with  P(A, y)", ("?x", "B"), ("A", "?y")),
+        ("P(x, x)  with  P(A, B)", ("?x", "?x"), ("A", "B")),
+    ]
+    for label, a, b in tests:
+        theta = unify(a, b, {})
+        if theta is None:
+            print(f"  {label}  ->  FAIL (cannot be unified)")
+        else:
+            res = {v[1:]: show_term(t) for v, t in resolved(theta).items()}
+            print(f"  {label}  ->  {res}")
+    print()
+
+    # ---------- Theorem 1 : Socrates ----------
+    kb1 = [
+        frozenset({(False, "Human", ("?x",)), (True, "Mortal", ("?x",))}),
+        frozenset({(True, "Human", ("Socrates",))}),
+    ]
+    run_theorem("THEOREM 1: Socrates",
+                kb1, frozenset({(False, "Mortal", ("Socrates",))}),
+                "Mortal(Socrates)")
+
+    # ---------- Theorem 2 : chain of rules ----------
+    kb2 = [
+        frozenset({(False, "Studies", ("?x",)), (True, "Passes", ("?x",))}),
+        frozenset({(False, "Passes", ("?x",)), (True, "Happy", ("?x",))}),
+        frozenset({(True, "Studies", ("Ravi",))}),
+    ]
+    run_theorem("THEOREM 2: Ravi",
+                kb2, frozenset({(False, "Happy", ("Ravi",))}),
+                "Happy(Ravi)")
+
+    # ---------- Not provable ----------
+    run_theorem("THEOREM 3: Mohan (cannot be proved)",
+                kb2, frozenset({(False, "Happy", ("Mohan",))}),
+                "Happy(Mohan)")
+---- CODE END ----
+
+SAMPLE OUTPUT
+-------------
+UNIFICATION EXAMPLES
+  Knows(John, x)  with  Knows(y, Mother(y))  ->  {'y': 'John', 'x': 'Mother(John)'}
+  P(x, B)  with  P(A, y)  ->  {'x': 'A', 'y': 'B'}
+  P(x, x)  with  P(A, B)  ->  FAIL (cannot be unified)
+
+==============================================================
+THEOREM 1: Socrates
+Prove: Mortal(Socrates)
+  [1] Mortal(v0) v ~Human(v0)    (given)
+  [2] Human(Socrates)    (given)
+  [3] ~Mortal(Socrates)    (negated goal)
+  [4] Mortal(Socrates)    (resolve [1] and [2])
+  [6] [] (empty clause)    (resolve [3] and [4])
+Empty clause reached -> contradiction -> THEOREM PROVED.
+
+==============================================================
+THEOREM 2: Ravi
+Prove: Happy(Ravi)
+  [1] Passes(v0) v ~Studies(v0)    (given)
+  [2] Happy(v0) v ~Passes(v0)    (given)
+  [3] Studies(Ravi)    (given)
+  [4] ~Happy(Ravi)    (negated goal)
+  [6] Passes(Ravi)    (resolve [1] and [3])
+  [7] ~Passes(Ravi)    (resolve [2] and [4])
+  [10] [] (empty clause)    (resolve [6] and [7])
+Empty clause reached -> contradiction -> THEOREM PROVED.
+
+==============================================================
+THEOREM 3: Mohan (cannot be proved)
+Prove: Happy(Mohan)
+Result: the goal could NOT be proved (no empty clause derived).
+
+(Clause numbers skip because only the clauses that are needed for the proof
+are printed; the other generated clauses are left out.)
+
+EXPLANATION
+-----------
+- unify() compares two expressions; a variable (?x) is bound to the other
+  expression. The occurs-check stops infinite structures such as x = f(x).
+- Statements are written in CNF:
+      "All humans are mortal"  ->  ~Human(x) v Mortal(x)
+      "Socrates is human"      ->  Human(Socrates)
+- To prove Mortal(Socrates) we ADD its negation ~Mortal(Socrates).
+- Resolving Human(Socrates) with ~Human(x) v Mortal(x) (unifier x = Socrates)
+  gives Mortal(Socrates); resolving that with the negated goal
+  ~Mortal(Socrates) gives the EMPTY clause. So the negated goal is
+  inconsistent with the knowledge base and the theorem holds.
+- Theorem 2 is a chain: Studies(Ravi) -> Passes(Ravi) -> Happy(Ravi).
+- Theorem 3 shows that when nothing is known about Mohan, no empty clause can
+  be derived and the program reports "could NOT be proved".
+
+RESULT
+------
+Unification and the Resolution Principle were used to prove theorems in FOL.

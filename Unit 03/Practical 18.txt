@@ -1,0 +1,175 @@
+==============================================================
+UNIT - 03 | PRACTICAL 18
+Rule-Based Expert System for Fault Diagnosis (Car Trouble)
+==============================================================
+
+AIM
+---
+Write a Python program to build a rule-based Expert System for Fault Diagnosis
+(e.g. car trouble) using IF-THEN production rules.
+
+THEORY
+------
+An EXPERT SYSTEM has three parts:
+  1. Knowledge base   - IF-THEN production rules written by a domain expert
+  2. Working memory   - the facts (symptoms) known about the current case
+  3. Inference engine - repeatedly fires rules whose IF part is satisfied and
+                        adds their THEN part to the working memory
+                        (forward chaining) until nothing new can be derived.
+Some conclusions are INTERMEDIATE facts (used by other rules), others are
+FINAL diagnoses with advice.
+
+---- CODE START (python) ----
+import sys
+
+# ---------------------------------------------------------------
+# Knowledge base of production rules
+# (name, set of IF conditions, THEN conclusion, is_final_diagnosis, advice)
+# ---------------------------------------------------------------
+RULES = [
+    ("R1", {"engine_does_not_crank", "dim_lights"},
+     "battery_weak", False, ""),
+    ("R2", {"engine_cranks_slowly"},
+     "battery_weak", False, ""),
+    ("R3", {"battery_weak", "corroded_terminals"},
+     "Corroded battery terminals", True,
+     "Clean the terminals and tighten the clamps."),
+    ("R4", {"battery_weak", "battery_older_than_4_years"},
+     "Battery has reached end of life", True,
+     "Replace the battery."),
+    ("R5", {"engine_does_not_crank", "clicking_sound"},
+     "Faulty starter motor or solenoid", True,
+     "Have the starter motor tested or replaced."),
+    ("R6", {"engine_cranks_normally", "engine_will_not_start", "fuel_gauge_empty"},
+     "Out of fuel", True,
+     "Refuel the car."),
+    ("R7", {"engine_cranks_normally", "engine_will_not_start", "no_fuel_pump_hum"},
+     "Fuel pump failure", True,
+     "Check the fuel pump relay/fuse, then the pump."),
+    ("R8", {"engine_overheating", "low_coolant"},
+     "Coolant leak", True,
+     "Top up the coolant and inspect hoses and the radiator for leaks."),
+    ("R9", {"engine_overheating", "coolant_level_ok", "radiator_fan_not_running"},
+     "Radiator fan failure", True,
+     "Check the fan fuse, relay and motor."),
+    ("R10", {"squealing_brakes", "vibration_when_braking"},
+     "Worn brake pads / warped brake discs", True,
+     "Inspect and replace the pads; resurface or replace the discs."),
+]
+
+SYMPTOMS = sorted({c for _, conds, _, _, _ in RULES for c in conds
+                   if c not in {r[2] for r in RULES}})
+
+
+def diagnose(symptoms, verbose=True):
+    memory = set(symptoms)                        # working memory
+    diagnoses = []
+    fired = set()
+    changed = True
+    while changed:                                # forward chaining loop
+        changed = False
+        for name, conds, conclusion, final, advice in RULES:
+            if name in fired or not conds <= memory:
+                continue
+            fired.add(name)
+            memory.add(conclusion)
+            changed = True
+            if verbose:
+                print(f"   {name} fired: IF {' AND '.join(sorted(conds))}")
+                print(f"           THEN {conclusion}")
+            if final:
+                diagnoses.append((conclusion, advice))
+    return diagnoses
+
+
+def show_case(title, symptoms):
+    print(f"CASE: {title}")
+    print("  Symptoms:", ", ".join(sorted(symptoms)))
+    result = diagnose(symptoms)
+    if result:
+        for fault, advice in result:
+            print(f"  >> DIAGNOSIS: {fault}")
+            print(f"     ADVICE   : {advice}")
+    else:
+        print("  >> No fault could be diagnosed. Please consult a mechanic.")
+    print()
+
+
+def interactive():
+    print("Answer y/n for each symptom you observe:")
+    present = set()
+    for s in SYMPTOMS:
+        if input(f"  {s.replace('_', ' ')}? ").strip().lower().startswith("y"):
+            present.add(s)
+    show_case("your car", present)
+
+
+if __name__ == "__main__":
+    if "-i" in sys.argv:
+        interactive()
+    else:
+        show_case("Car will not start, lights are dim, terminals have white powder",
+                  {"engine_does_not_crank", "dim_lights", "corroded_terminals"})
+        show_case("Click, then nothing",
+                  {"engine_does_not_crank", "clicking_sound"})
+        show_case("Engine runs hot, coolant level is fine, fan silent",
+                  {"engine_overheating", "coolant_level_ok", "radiator_fan_not_running"})
+        show_case("Engine cranks but will not start, fuel gauge shows empty",
+                  {"engine_cranks_normally", "engine_will_not_start", "fuel_gauge_empty"})
+        show_case("Strange noise only",
+                  {"rattling_noise"})
+---- CODE END ----
+
+SAMPLE OUTPUT
+-------------
+CASE: Car will not start, lights are dim, terminals have white powder
+  Symptoms: corroded_terminals, dim_lights, engine_does_not_crank
+   R1 fired: IF dim_lights AND engine_does_not_crank
+           THEN battery_weak
+   R3 fired: IF battery_weak AND corroded_terminals
+           THEN Corroded battery terminals
+  >> DIAGNOSIS: Corroded battery terminals
+     ADVICE   : Clean the terminals and tighten the clamps.
+
+CASE: Click, then nothing
+  Symptoms: clicking_sound, engine_does_not_crank
+   R5 fired: IF clicking_sound AND engine_does_not_crank
+           THEN Faulty starter motor or solenoid
+  >> DIAGNOSIS: Faulty starter motor or solenoid
+     ADVICE   : Have the starter motor tested or replaced.
+
+CASE: Engine runs hot, coolant level is fine, fan silent
+  Symptoms: coolant_level_ok, engine_overheating, radiator_fan_not_running
+   R9 fired: IF coolant_level_ok AND engine_overheating AND radiator_fan_not_running
+           THEN Radiator fan failure
+  >> DIAGNOSIS: Radiator fan failure
+     ADVICE   : Check the fan fuse, relay and motor.
+
+CASE: Engine cranks but will not start, fuel gauge shows empty
+  Symptoms: engine_cranks_normally, engine_will_not_start, fuel_gauge_empty
+   R6 fired: IF engine_cranks_normally AND engine_will_not_start AND fuel_gauge_empty
+           THEN Out of fuel
+  >> DIAGNOSIS: Out of fuel
+     ADVICE   : Refuel the car.
+
+CASE: Strange noise only
+  Symptoms: rattling_noise
+  >> No fault could be diagnosed. Please consult a mechanic.
+
+(Run with  python practical18.py -i  to answer the questions yourself.)
+
+EXPLANATION
+-----------
+- RULES is the knowledge base. A rule fires when ALL its IF-conditions are in
+  the working memory (conds <= memory is a subset test).
+- Case 1 shows CHAINING: R1 first derives the intermediate fact
+  battery_weak, and then R3 uses that new fact to reach the final diagnosis.
+- Each rule fires only once (the "fired" set) so the loop always terminates.
+- If no rule matches (case 5), the system admits that it cannot diagnose the
+  problem - an expert system only knows what is in its rules.
+- New faults can be added just by writing new rules; the inference engine
+  does not change.
+
+RESULT
+------
+The expert system diagnosed car faults using IF-THEN production rules.
