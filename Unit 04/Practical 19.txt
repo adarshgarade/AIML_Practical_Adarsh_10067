@@ -1,0 +1,127 @@
+==============================================================
+UNIT - 04 | PRACTICAL 19
+Conditional and Posterior Probability using Bayes' Theorem
+==============================================================
+
+AIM
+---
+Write a Python program to calculate conditional and posterior probabilities
+using Bayes' Theorem for a given diagnostic scenario.
+
+THEORY
+------
+Conditional probability:   P(A | B) = P(A and B) / P(B)
+
+Bayes' Theorem:
+                    P(B | A) x P(A)
+        P(A | B) = -----------------
+                         P(B)
+
+  P(A)      = PRIOR       (belief before seeing the evidence)
+  P(B | A)  = LIKELIHOOD  (how likely the evidence is if A is true)
+  P(A | B)  = POSTERIOR   (belief after seeing the evidence)
+  P(B)      = EVIDENCE    = P(B|A)P(A) + P(B|not A)P(not A)
+
+Diagnostic scenario used:
+  - 1% of people have the disease                     P(D)      = 0.01
+  - the test is positive for 95% of sick people       P(+ | D)  = 0.95
+  - the test is positive for 5% of healthy people     P(+ | ~D) = 0.05
+  Question: if a person tests positive, what is the probability of disease?
+
+---- CODE START (python) ----
+def conditional(p_a_and_b, p_b):
+    """P(A|B) = P(A and B) / P(B)"""
+    return p_a_and_b / p_b
+
+
+def bayes(prior, sensitivity, false_positive_rate):
+    """Posterior P(D | positive test)."""
+    p_not = 1 - prior
+    evidence = sensitivity * prior + false_positive_rate * p_not     # P(+)
+    posterior = sensitivity * prior / evidence
+    return posterior, evidence
+
+
+def bayes_multi(priors, likelihoods):
+    """Posterior for several hypotheses.  priors / likelihoods are dicts."""
+    evidence = sum(priors[h] * likelihoods[h] for h in priors)
+    return {h: priors[h] * likelihoods[h] / evidence for h in priors}, evidence
+
+
+if __name__ == "__main__":
+    # ---------- 1. Conditional probability from counts ----------
+    print("1. CONDITIONAL PROBABILITY")
+    # 100 students: 60 study regularly, 45 of them pass; 40 do not study, 10 of them pass
+    total = 100
+    p_study_and_pass = 45 / total
+    p_study = 60 / total
+    print(f"   P(Pass | Study) = {p_study_and_pass:.2f} / {p_study:.2f} = "
+          f"{conditional(p_study_and_pass, p_study):.4f}")
+    p_pass = (45 + 10) / total
+    print(f"   P(Study | Pass) = {p_study_and_pass:.2f} / {p_pass:.2f} = "
+          f"{conditional(p_study_and_pass, p_pass):.4f}")
+    print()
+
+    # ---------- 2. Diagnostic test ----------
+    print("2. DIAGNOSTIC TEST (Bayes' theorem)")
+    prior, sens, fpr = 0.01, 0.95, 0.05
+    post, ev = bayes(prior, sens, fpr)
+    print(f"   Prior      P(D)       = {prior}")
+    print(f"   Likelihood P(+|D)     = {sens}")
+    print(f"   False pos. P(+|~D)    = {fpr}")
+    print(f"   Evidence   P(+)       = {ev:.4f}")
+    print(f"   Posterior  P(D|+)     = {post:.4f}  ({post * 100:.2f} %)")
+    print()
+
+    # ---------- 3. Second positive test ----------
+    print("3. SECOND POSITIVE TEST (posterior becomes the new prior)")
+    post2, _ = bayes(post, sens, fpr)
+    print(f"   P(D | two positive tests) = {post2:.4f}  ({post2 * 100:.2f} %)")
+    print()
+
+    # ---------- 4. Three hypotheses ----------
+    print("4. WHICH MACHINE MADE THE DEFECTIVE ITEM?")
+    priors = {"Machine A": 0.50, "Machine B": 0.30, "Machine C": 0.20}
+    defect = {"Machine A": 0.01, "Machine B": 0.02, "Machine C": 0.03}
+    posts, ev = bayes_multi(priors, defect)
+    print(f"   P(defective) = {ev:.4f}")
+    for m, p in posts.items():
+        print(f"   P({m} | defective) = {p:.4f}")
+---- CODE END ----
+
+SAMPLE OUTPUT
+-------------
+1. CONDITIONAL PROBABILITY
+   P(Pass | Study) = 0.45 / 0.60 = 0.7500
+   P(Study | Pass) = 0.45 / 0.55 = 0.8182
+
+2. DIAGNOSTIC TEST (Bayes' theorem)
+   Prior      P(D)       = 0.01
+   Likelihood P(+|D)     = 0.95
+   False pos. P(+|~D)    = 0.05
+   Evidence   P(+)       = 0.0590
+   Posterior  P(D|+)     = 0.1610  (16.10 %)
+
+3. SECOND POSITIVE TEST (posterior becomes the new prior)
+   P(D | two positive tests) = 0.7848  (78.48 %)
+
+4. WHICH MACHINE MADE THE DEFECTIVE ITEM?
+   P(defective) = 0.0170
+   P(Machine A | defective) = 0.2941
+   P(Machine B | defective) = 0.3529
+   P(Machine C | defective) = 0.3529
+
+EXPLANATION
+-----------
+- Although the test is 95% accurate, a positive result gives only about a 16%
+  chance of disease, because the disease is rare (1%): most positive results
+  come from the large healthy group (false positives). This is the base-rate
+  effect, and it is the main lesson of Bayes' theorem.
+- After a second positive test the posterior rises sharply because the first
+  posterior is used as the new prior.
+- In part 4 the evidence P(defective) = sum of prior x likelihood over all
+  machines, and every posterior is that machine's share of this total.
+
+RESULT
+------
+Conditional and posterior probabilities were calculated with Bayes' theorem.

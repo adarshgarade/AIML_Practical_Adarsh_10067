@@ -1,0 +1,172 @@
+==============================================================
+UNIT - 04 | PRACTICAL 25
+Naive Bayes Classifier for a Small Dataset
+==============================================================
+
+AIM
+---
+Write a Python program (using scikit-learn or NumPy) to compute probabilities
+using the Naive Bayes Classification approach for a small dataset.
+
+THEORY
+------
+Naive Bayes applies Bayes' theorem with the "naive" assumption that features
+are independent given the class:
+    P(C | x1..xn)  is proportional to  P(C) x P(x1|C) x P(x2|C) x ... x P(xn|C)
+The class with the highest value is predicted.
+Laplace smoothing (alpha = 1) avoids zero probabilities:
+    P(x | C) = (count(x, C) + alpha) / (count(C) + alpha x number_of_values)
+
+Dataset: the classic "Play Tennis" table (14 days).
+Features: Outlook, Temperature, Humidity, Wind.   Class: Play (Yes / No)
+
+---- CODE START (python) ----
+from collections import Counter, defaultdict
+
+FEATURES = ["Outlook", "Temperature", "Humidity", "Wind"]
+DATA = [
+    ("Sunny",    "Hot",  "High",   "Weak",   "No"),
+    ("Sunny",    "Hot",  "High",   "Strong", "No"),
+    ("Overcast", "Hot",  "High",   "Weak",   "Yes"),
+    ("Rain",     "Mild", "High",   "Weak",   "Yes"),
+    ("Rain",     "Cool", "Normal", "Weak",   "Yes"),
+    ("Rain",     "Cool", "Normal", "Strong", "No"),
+    ("Overcast", "Cool", "Normal", "Strong", "Yes"),
+    ("Sunny",    "Mild", "High",   "Weak",   "No"),
+    ("Sunny",    "Cool", "Normal", "Weak",   "Yes"),
+    ("Rain",     "Mild", "Normal", "Weak",   "Yes"),
+    ("Sunny",    "Mild", "Normal", "Strong", "Yes"),
+    ("Overcast", "Mild", "High",   "Strong", "Yes"),
+    ("Overcast", "Hot",  "Normal", "Weak",   "Yes"),
+    ("Rain",     "Mild", "High",   "Strong", "No"),
+]
+
+
+class NaiveBayes:
+    def __init__(self, alpha=1.0):
+        self.alpha = alpha
+
+    def fit(self, rows):
+        self.class_counts = Counter(r[-1] for r in rows)
+        self.total = len(rows)
+        self.value_counts = defaultdict(Counter)          # (class, feature index) -> Counter
+        self.values = defaultdict(set)                    # feature index -> set of values
+        for r in rows:
+            for i, v in enumerate(r[:-1]):
+                self.value_counts[(r[-1], i)][v] += 1
+                self.values[i].add(v)
+        return self
+
+    def likelihood(self, c, i, v):
+        count = self.value_counts[(c, i)][v]
+        return (count + self.alpha) / (self.class_counts[c] + self.alpha * len(self.values[i]))
+
+    def scores(self, x):
+        out = {}
+        for c in self.class_counts:
+            p = self.class_counts[c] / self.total          # prior
+            for i, v in enumerate(x):
+                p *= self.likelihood(c, i, v)
+            out[c] = p
+        return out
+
+    def predict_proba(self, x):
+        s = self.scores(x)
+        total = sum(s.values())
+        return {c: v / total for c, v in s.items()}
+
+    def predict(self, x):
+        s = self.scores(x)
+        return max(s, key=s.get)
+
+
+if __name__ == "__main__":
+    nb = NaiveBayes(alpha=0).fit(DATA)                    # no smoothing: textbook numbers
+    print("Priors:", {c: f"{n}/{nb.total}" for c, n in nb.class_counts.items()})
+    new_day = ("Sunny", "Cool", "High", "Strong")
+    print("New day:", dict(zip(FEATURES, new_day)))
+    print()
+    print("Step-by-step probabilities (no smoothing):")
+    for c in ("Yes", "No"):
+        parts = [f"P({FEATURES[i]}={v}|{c}) = {nb.likelihood(c, i, v):.4f}"
+                 for i, v in enumerate(new_day)]
+        print(f"  Class {c}: P({c}) = {nb.class_counts[c] / nb.total:.4f}")
+        for p in parts:
+            print("     ", p)
+        print(f"     score = {nb.scores(new_day)[c]:.6f}")
+    proba = nb.predict_proba(new_day)
+    print(f"Normalised: P(Yes) = {proba['Yes']:.3f}, P(No) = {proba['No']:.3f}")
+    print("Prediction (no smoothing):", nb.predict(new_day))
+    print()
+
+    nb1 = NaiveBayes(alpha=1).fit(DATA)                   # Laplace smoothing
+    proba = nb1.predict_proba(new_day)
+    print(f"With Laplace smoothing: P(Yes) = {proba['Yes']:.3f}, "
+          f"P(No) = {proba['No']:.3f}  -> {nb1.predict(new_day)}")
+    correct = sum(nb1.predict(r[:-1]) == r[-1] for r in DATA)
+    print(f"Training accuracy: {correct}/{len(DATA)} = {correct / len(DATA):.2%}")
+    print()
+
+    # ---------- Cross-check with scikit-learn ----------
+    try:
+        from sklearn.naive_bayes import CategoricalNB
+        from sklearn.preprocessing import OrdinalEncoder
+        X = [r[:-1] for r in DATA]
+        y = [r[-1] for r in DATA]
+        enc = OrdinalEncoder().fit(X)
+        model = CategoricalNB(alpha=1.0).fit(enc.transform(X), y)
+        p = model.predict_proba(enc.transform([new_day]))[0]
+        print("scikit-learn CategoricalNB (alpha=1):")
+        for c, v in zip(model.classes_, p):
+            print(f"   P({c}) = {v:.3f}")
+        print("   Prediction:", model.predict(enc.transform([new_day]))[0])
+    except ImportError:
+        print("scikit-learn is not installed - skipping the cross-check.")
+---- CODE END ----
+
+SAMPLE OUTPUT
+-------------
+Priors: {'No': '5/14', 'Yes': '9/14'}
+New day: {'Outlook': 'Sunny', 'Temperature': 'Cool', 'Humidity': 'High', 'Wind': 'Strong'}
+
+Step-by-step probabilities (no smoothing):
+  Class Yes: P(Yes) = 0.6429
+      P(Outlook=Sunny|Yes) = 0.2222
+      P(Temperature=Cool|Yes) = 0.3333
+      P(Humidity=High|Yes) = 0.3333
+      P(Wind=Strong|Yes) = 0.3333
+     score = 0.005291
+  Class No: P(No) = 0.3571
+      P(Outlook=Sunny|No) = 0.6000
+      P(Temperature=Cool|No) = 0.2000
+      P(Humidity=High|No) = 0.8000
+      P(Wind=Strong|No) = 0.6000
+     score = 0.020571
+Normalised: P(Yes) = 0.205, P(No) = 0.795
+Prediction (no smoothing): No
+
+With Laplace smoothing: P(Yes) = 0.280, P(No) = 0.720  -> No
+Training accuracy: 13/14 = 92.86%
+
+scikit-learn CategoricalNB (alpha=1):
+   P(No) = 0.720
+   P(Yes) = 0.280
+   Prediction: No
+
+EXPLANATION
+-----------
+- fit() counts how often each feature value occurs inside each class.
+- likelihood() = P(feature value | class); scores() multiplies the prior with
+  all four likelihoods; predict_proba() normalises the scores to sum to 1.
+- Without smoothing: P(Yes) score = 9/14 x 2/9 x 3/9 x 3/9 x 3/9 = 0.0053 and
+  P(No) score = 5/14 x 3/5 x 1/5 x 4/5 x 3/5 = 0.0206, so the prediction for
+  (Sunny, Cool, High, Strong) is "No" (about 80%).
+- Laplace smoothing adds 1 to every count so that a value never seen in a class
+  does not make the whole product zero.
+- The scikit-learn model gives the same probabilities, confirming the
+  from-scratch implementation.
+
+RESULT
+------
+Naive Bayes classification probabilities were computed and the new sample was
+classified as "No".

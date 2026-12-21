@@ -1,0 +1,212 @@
+==============================================================
+UNIT - 04 | PRACTICAL 23
+Tic-Tac-Toe Game-Playing Agent using Min-Max
+==============================================================
+
+AIM
+---
+Write a Python program to implement a 3x3 Tic-Tac-Toe game-playing agent using
+the Min-Max algorithm (adversarial search).
+
+THEORY
+------
+Min-Max searches the complete game tree.
+  - MAX player (X) chooses the move with the HIGHEST value.
+  - MIN player (O) chooses the move with the LOWEST value.
+  - Terminal values: X wins = +10 - depth,  O wins = depth - 10,  draw = 0.
+    (subtracting the depth makes the agent prefer faster wins and slower
+    losses).
+Assuming the opponent also plays perfectly, the agent never loses.
+
+---- CODE START (python) ----
+import random
+import sys
+
+WIN_LINES = [(0, 1, 2), (3, 4, 5), (6, 7, 8),
+             (0, 3, 6), (1, 4, 7), (2, 5, 8),
+             (0, 4, 8), (2, 4, 6)]
+
+nodes_visited = 0
+
+
+def winner(board):
+    for a, b, c in WIN_LINES:
+        if board[a] != " " and board[a] == board[b] == board[c]:
+            return board[a]
+    return None
+
+
+def empty_cells(board):
+    return [i for i, v in enumerate(board) if v == " "]
+
+
+def minimax(board, player, depth):
+    """Value of the position for X (MAX) with `player` to move."""
+    global nodes_visited
+    nodes_visited += 1
+    w = winner(board)
+    if w == "X":
+        return 10 - depth
+    if w == "O":
+        return depth - 10
+    if " " not in board:
+        return 0
+    if player == "X":                                    # MAX
+        best = -100
+        for m in empty_cells(board):
+            board[m] = "X"
+            best = max(best, minimax(board, "O", depth + 1))
+            board[m] = " "
+        return best
+    best = 100                                           # MIN
+    for m in empty_cells(board):
+        board[m] = "O"
+        best = min(best, minimax(board, "X", depth + 1))
+        board[m] = " "
+    return best
+
+
+def best_move(board, player):
+    """Return (move, value) chosen by Min-Max for `player`."""
+    best_val = -100 if player == "X" else 100
+    choice = None
+    for m in empty_cells(board):
+        board[m] = player
+        val = minimax(board, "O" if player == "X" else "X", 1)
+        board[m] = " "
+        if (player == "X" and val > best_val) or (player == "O" and val < best_val):
+            best_val, choice = val, m
+    return choice, best_val
+
+
+def show(board):
+    for r in range(3):
+        print("   " + " | ".join(board[3 * r: 3 * r + 3]))
+        if r < 2:
+            print("   ---------")
+
+
+def play(x_policy, o_policy, verbose=True):
+    board = [" "] * 9
+    player = "X"
+    while winner(board) is None and " " in board:
+        policy = x_policy if player == "X" else o_policy
+        move = policy(board, player)
+        board[move] = player
+        player = "O" if player == "X" else "X"
+    if verbose:
+        show(board)
+    return winner(board) or "Draw"
+
+
+_move_cache = {}                       # remembers decisions so games run fast
+
+
+def minimax_policy(board, player):
+    key = (tuple(board), player)
+    if key not in _move_cache:
+        _move_cache[key] = best_move(board, player)[0]
+    return _move_cache[key]
+
+
+def random_policy(board, player):
+    return random.choice(empty_cells(board))
+
+
+def human_vs_agent():
+    board = [" "] * 9
+    player = "X"
+    print("You are O. Enter a cell number 0-8 (row by row).")
+    while winner(board) is None and " " in board:
+        if player == "X":
+            board[minimax_policy(board, "X")] = "X"
+        else:
+            show(board)
+            board[int(input("Your move (0-8): "))] = "O"
+        player = "O" if player == "X" else "X"
+    show(board)
+    print("Result:", winner(board) or "Draw")
+
+
+if __name__ == "__main__":
+    if "-i" in sys.argv:
+        human_vs_agent()
+        sys.exit()
+
+    print("1. X to move in this position (X can win immediately):")
+    b = list("XX OO    ")
+    show(b)
+    move, val = best_move(b, "X")
+    print(f"   Min-Max chooses cell {move}  (value {val})\n")
+
+    print("2. O must block here (X threatens cell 2):")
+    b = list("XX  O    ")
+    show(b)
+    move, val = best_move(b, "O")
+    print(f"   Min-Max chooses cell {move}  (value {val})\n")
+
+    print("3. Number of game-tree nodes searched for the first move on an empty board:")
+    nodes_visited = 0
+    move, val = best_move([" "] * 9, "X")
+    print(f"   nodes = {nodes_visited}, chosen cell = {move}, value = {val}\n")
+
+    print("4. Min-Max (X) versus Min-Max (O):")
+    print("   Result:", play(minimax_policy, minimax_policy), "\n")
+
+    print("5. Min-Max (X) versus a random player (O), 200 games:")
+    random.seed(1)
+    results = {"X": 0, "O": 0, "Draw": 0}
+    for _ in range(200):
+        results[play(minimax_policy, random_policy, verbose=False)] += 1
+    print("   Results:", results)
+---- CODE END ----
+
+SAMPLE OUTPUT
+-------------
+1. X to move in this position (X can win immediately):
+   X | X |
+   ---------
+   O | O |
+   ---------
+     |   |
+   Min-Max chooses cell 2  (value 9)
+
+2. O must block here (X threatens cell 2):
+   X | X |
+   ---------
+     | O |
+   ---------
+     |   |
+   Min-Max chooses cell 2  (value 0)
+
+3. Number of game-tree nodes searched for the first move on an empty board:
+   nodes = 549945, chosen cell = 0, value = 0
+
+4. Min-Max (X) versus Min-Max (O):
+   X | X | O
+   ---------
+   O | O | X
+   ---------
+   X | O | X
+   Result: Draw
+
+5. Min-Max (X) versus a random player (O), 200 games:
+   Results: {'X': 199, 'O': 0, 'Draw': 1}
+
+(Run with  python practical23.py -i  to play against the agent.)
+
+EXPLANATION
+-----------
+- minimax() tries every legal move for the player to move, recursively, until a
+  win, a loss or a draw. X takes the maximum value and O the minimum.
+- best_move() is the agent: it tries each move and keeps the best one.
+- From the empty board the algorithm has to look at about 550,000 positions
+  (549,945 below the root), which is why pruning (Practical 24) is useful.
+  _move_cache stores the agent's decisions, so repeated positions in the 200
+  test games are not searched again.
+- Min-Max vs Min-Max always ends in a DRAW - Tic-Tac-Toe is a drawn game with
+  perfect play. Against a random opponent the agent never loses.
+
+RESULT
+------
+A Tic-Tac-Toe agent using Min-Max was implemented and tested successfully.

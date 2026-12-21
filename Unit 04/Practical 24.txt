@@ -1,0 +1,196 @@
+==============================================================
+UNIT - 04 | PRACTICAL 24
+Alpha-Beta Pruning (Improving Min-Max Efficiency)
+==============================================================
+
+AIM
+---
+Write a Python program to implement Alpha-Beta Pruning and demonstrate its
+improved efficiency over plain Min-Max search on a given game tree.
+
+THEORY
+------
+Alpha-Beta pruning returns the SAME value as Min-Max but skips branches that
+cannot influence the final decision.
+  alpha = best value MAX can already guarantee on the current path (start -inf)
+  beta  = best value MIN can already guarantee on the current path (start +inf)
+Whenever  alpha >= beta  the remaining children of the node are PRUNED.
+
+Game tree 1 (MAX at the root, MIN nodes below, leaf values at the bottom):
+
+                 MAX
+         /        |        \
+       MIN       MIN       MIN
+      / | \     / | \     / | \
+     3 12  8   2  4  6   14  5  2
+
+---- CODE START (python) ----
+import math
+
+
+# ----------------------------------------------------------------
+# Part 1: explicit game tree (nested lists, numbers are leaf values)
+# ----------------------------------------------------------------
+def minimax_tree(node, maximizing, stats):
+    if not isinstance(node, list):
+        stats["leaves"] += 1
+        return node
+    values = [minimax_tree(child, not maximizing, stats) for child in node]
+    return max(values) if maximizing else min(values)
+
+
+def alphabeta_tree(node, maximizing, alpha, beta, stats, name="root", trace=True):
+    if not isinstance(node, list):
+        stats["leaves"] += 1
+        return node
+    if maximizing:
+        value = -math.inf
+        for i, child in enumerate(node):
+            value = max(value, alphabeta_tree(child, False, alpha, beta, stats,
+                                              f"{name}.{i}", trace))
+            alpha = max(alpha, value)
+            if alpha >= beta:
+                if trace and i < len(node) - 1:
+                    print(f"   PRUNE: {len(node) - 1 - i} child(ren) of MAX node "
+                          f"{name} skipped (alpha={alpha} >= beta={beta})")
+                break
+        return value
+    value = math.inf
+    for i, child in enumerate(node):
+        value = min(value, alphabeta_tree(child, True, alpha, beta, stats,
+                                          f"{name}.{i}", trace))
+        beta = min(beta, value)
+        if alpha >= beta:
+            if trace and i < len(node) - 1:
+                print(f"   PRUNE: {len(node) - 1 - i} child(ren) of MIN node "
+                      f"{name} skipped (alpha={alpha} >= beta={beta})")
+            break
+    return value
+
+
+# ----------------------------------------------------------------
+# Part 2: Tic-Tac-Toe, with and without pruning
+# ----------------------------------------------------------------
+WIN_LINES = [(0, 1, 2), (3, 4, 5), (6, 7, 8), (0, 3, 6),
+             (1, 4, 7), (2, 5, 8), (0, 4, 8), (2, 4, 6)]
+
+
+def winner(b):
+    for x, y, z in WIN_LINES:
+        if b[x] != " " and b[x] == b[y] == b[z]:
+            return b[x]
+    return None
+
+
+def ttt_minimax(b, player, stats):
+    stats["nodes"] += 1
+    w = winner(b)
+    if w:
+        return 1 if w == "X" else -1
+    if " " not in b:
+        return 0
+    vals = []
+    for m in [i for i, v in enumerate(b) if v == " "]:
+        b[m] = player
+        vals.append(ttt_minimax(b, "O" if player == "X" else "X", stats))
+        b[m] = " "
+    return max(vals) if player == "X" else min(vals)
+
+
+def ttt_alphabeta(b, player, alpha, beta, stats):
+    stats["nodes"] += 1
+    w = winner(b)
+    if w:
+        return 1 if w == "X" else -1
+    if " " not in b:
+        return 0
+    if player == "X":
+        value = -2
+        for m in [i for i, v in enumerate(b) if v == " "]:
+            b[m] = "X"
+            value = max(value, ttt_alphabeta(b, "O", alpha, beta, stats))
+            b[m] = " "
+            alpha = max(alpha, value)
+            if alpha >= beta:
+                break
+        return value
+    value = 2
+    for m in [i for i, v in enumerate(b) if v == " "]:
+        b[m] = "O"
+        value = min(value, ttt_alphabeta(b, "X", alpha, beta, stats))
+        b[m] = " "
+        beta = min(beta, value)
+        if alpha >= beta:
+            break
+    return value
+
+
+if __name__ == "__main__":
+    print("PART 1 - GAME TREE 1")
+    tree1 = [[3, 12, 8], [2, 4, 6], [14, 5, 2]]
+    s1 = {"leaves": 0}
+    v1 = minimax_tree(tree1, True, s1)
+    s2 = {"leaves": 0}
+    v2 = alphabeta_tree(tree1, True, -math.inf, math.inf, s2)
+    print(f"   Min-Max    : value = {v1}, leaves examined = {s1['leaves']}")
+    print(f"   Alpha-Beta : value = {v2}, leaves examined = {s2['leaves']}\n")
+
+    print("PART 1 - GAME TREE 2 (depth 4, MAX at the root)")
+    tree2 = [[[[5, 6], [7, 4]], [[5, 3], [6, 9]]],
+             [[[7, 5], [8, 6]], [[1, 2], [0, -1]]]]
+    s1 = {"leaves": 0}
+    v1 = minimax_tree(tree2, True, s1)
+    s2 = {"leaves": 0}
+    v2 = alphabeta_tree(tree2, True, -math.inf, math.inf, s2)
+    print(f"   Min-Max    : value = {v1}, leaves examined = {s1['leaves']}")
+    print(f"   Alpha-Beta : value = {v2}, leaves examined = {s2['leaves']}\n")
+
+    print("PART 2 - TIC-TAC-TOE, empty board, X to move")
+    a = {"nodes": 0}
+    va = ttt_minimax([" "] * 9, "X", a)
+    b = {"nodes": 0}
+    vb = ttt_alphabeta([" "] * 9, "X", -2, 2, b)
+    print(f"   Min-Max    : value = {va}, nodes = {a['nodes']}")
+    print(f"   Alpha-Beta : value = {vb}, nodes = {b['nodes']}")
+    print(f"   Alpha-Beta searched {100 - 100 * b['nodes'] / a['nodes']:.1f}% fewer nodes "
+          f"with the same result.")
+---- CODE END ----
+
+SAMPLE OUTPUT
+-------------
+PART 1 - GAME TREE 1
+   PRUNE: 2 child(ren) of MIN node root.1 skipped (alpha=3 >= beta=2)
+   Min-Max    : value = 3, leaves examined = 9
+   Alpha-Beta : value = 3, leaves examined = 7
+
+PART 1 - GAME TREE 2 (depth 4, MAX at the root)
+   PRUNE: 1 child(ren) of MIN node root.1.1.0 skipped (alpha=5 >= beta=1)
+   PRUNE: 1 child(ren) of MIN node root.1.1.1 skipped (alpha=5 >= beta=0)
+   Min-Max    : value = 5, leaves examined = 16
+   Alpha-Beta : value = 5, leaves examined = 14
+
+PART 2 - TIC-TAC-TOE, empty board, X to move
+   Min-Max    : value = 0, nodes = 549946
+   Alpha-Beta : value = 0, nodes = 18297
+   Alpha-Beta searched 96.7% fewer nodes with the same result.
+
+EXPLANATION
+-----------
+Game tree 1, step by step (alpha, beta start at -inf, +inf):
+  1. First MIN node: leaves 3, 12, 8 -> value 3. The root (MAX) now has
+     alpha = 3.
+  2. Second MIN node: first leaf is 2. MIN can get at most 2 here, which is
+     already worse (for MAX) than the 3 found earlier (alpha >= beta), so the
+     leaves 4 and 6 are PRUNED.
+  3. Third MIN node: 14, then 5, then 2 -> value 2 (nothing can be pruned,
+     because 2 < 3 is only seen at the last leaf).
+  4. Root value = max(3, 2, 2) = 3. Same as Min-Max, but only 7 of 9 leaves
+     were examined.
+- Pruning never changes the result - it only avoids useless work. The saving
+  is larger when the best moves are examined first (move ordering).
+- On Tic-Tac-Toe the number of searched positions drops dramatically.
+
+RESULT
+------
+Alpha-Beta pruning gave the same answers as Min-Max while searching far fewer
+nodes.

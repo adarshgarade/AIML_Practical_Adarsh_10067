@@ -1,0 +1,108 @@
+==============================================================
+UNIT - 04 | PRACTICAL 22
+Weather Prediction using a Probabilistic (Bayesian) Model
+==============================================================
+
+AIM
+---
+Write a Python program to implement a probabilistic model that predicts
+weather conditions based on humidity and temperature observations.
+
+THEORY
+------
+We use a Naive Bayes style model. For every weather class W:
+    P(W | humidity, temperature)  is proportional to
+        P(W) x P(humidity | W) x P(temperature | W)
+(humidity and temperature are assumed independent given the weather).
+The numbers are first converted to categories:
+    humidity   : < 40 % Low,  40-69 % Medium,  >= 70 % High
+    temperature: < 18 C Cool, 18-27 C Mild,    >= 28 C Hot
+The class with the highest posterior is the prediction.
+
+---- CODE START (python) ----
+PRIOR = {"Sunny": 0.40, "Cloudy": 0.30, "Rainy": 0.30}
+
+P_HUMIDITY = {                      # P(humidity category | weather)
+    "Sunny":  {"Low": 0.50, "Medium": 0.40, "High": 0.10},
+    "Cloudy": {"Low": 0.20, "Medium": 0.50, "High": 0.30},
+    "Rainy":  {"Low": 0.05, "Medium": 0.25, "High": 0.70},
+}
+P_TEMP = {                          # P(temperature category | weather)
+    "Sunny":  {"Cool": 0.10, "Mild": 0.40, "Hot": 0.50},
+    "Cloudy": {"Cool": 0.30, "Mild": 0.50, "Hot": 0.20},
+    "Rainy":  {"Cool": 0.40, "Mild": 0.45, "Hot": 0.15},
+}
+
+
+def humidity_category(h):
+    return "Low" if h < 40 else "Medium" if h < 70 else "High"
+
+
+def temp_category(t):
+    return "Cool" if t < 18 else "Mild" if t < 28 else "Hot"
+
+
+def predict(humidity, temperature):
+    hc, tc = humidity_category(humidity), temp_category(temperature)
+    scores = {w: PRIOR[w] * P_HUMIDITY[w][hc] * P_TEMP[w][tc] for w in PRIOR}
+    total = sum(scores.values())
+    posterior = {w: s / total for w, s in scores.items()}
+    return hc, tc, scores, posterior
+
+
+def show(humidity, temperature):
+    hc, tc, scores, post = predict(humidity, temperature)
+    print(f"Observation: humidity = {humidity}% ({hc}), temperature = {temperature} C ({tc})")
+    for w in sorted(post, key=post.get, reverse=True):
+        print(f"   {w:<7} unnormalised = {scores[w]:.4f}   P = {post[w]:.3f}")
+    best = max(post, key=post.get)
+    print(f"   >> Prediction: {best} ({post[best] * 100:.1f}% probability)\n")
+
+
+if __name__ == "__main__":
+    show(85, 22)
+    show(30, 35)
+    show(55, 20)
+    show(65, 12)
+---- CODE END ----
+
+SAMPLE OUTPUT
+-------------
+Observation: humidity = 85% (High), temperature = 22 C (Mild)
+   Rainy   unnormalised = 0.0945   P = 0.608
+   Cloudy  unnormalised = 0.0450   P = 0.289
+   Sunny   unnormalised = 0.0160   P = 0.103
+   >> Prediction: Rainy (60.8% probability)
+
+Observation: humidity = 30% (Low), temperature = 35 C (Hot)
+   Sunny   unnormalised = 0.1000   P = 0.875
+   Cloudy  unnormalised = 0.0120   P = 0.105
+   Rainy   unnormalised = 0.0022   P = 0.020
+   >> Prediction: Sunny (87.5% probability)
+
+Observation: humidity = 55% (Medium), temperature = 20 C (Mild)
+   Cloudy  unnormalised = 0.0750   P = 0.434
+   Sunny   unnormalised = 0.0640   P = 0.370
+   Rainy   unnormalised = 0.0338   P = 0.195
+   >> Prediction: Cloudy (43.4% probability)
+
+Observation: humidity = 65% (Medium), temperature = 12 C (Cool)
+   Cloudy  unnormalised = 0.0450   P = 0.495
+   Rainy   unnormalised = 0.0300   P = 0.330
+   Sunny   unnormalised = 0.0160   P = 0.176
+   >> Prediction: Cloudy (49.5% probability)
+
+EXPLANATION
+-----------
+- PRIOR holds how often each weather type occurs; the two tables hold the
+  likelihood of each humidity / temperature category for each weather type.
+- For every class the program multiplies prior x likelihood(humidity) x
+  likelihood(temperature), then divides by the sum of all three (normalising)
+  so that the probabilities add up to 1.
+- High humidity with mild temperature favours Rainy; low humidity with high
+  temperature favours Sunny.
+- The tables can be replaced by probabilities counted from real weather data.
+
+RESULT
+------
+The probabilistic model predicted the weather from humidity and temperature.

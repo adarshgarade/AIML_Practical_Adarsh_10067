@@ -1,0 +1,185 @@
+==============================================================
+UNIT - 04 | PRACTICAL 20
+Bayesian Network (Burglary-Alarm Problem)
+==============================================================
+
+AIM
+---
+Write a Python program (using probability tables, and also the library pgmpy)
+to implement a simple Bayesian Network - the Burglary-Alarm problem - and
+compute joint and posterior probabilities.
+
+THEORY
+------
+A Bayesian Network is a directed acyclic graph where each node stores a
+Conditional Probability Table (CPT) given its parents.
+
+        Burglary      Earthquake
+              \        /
+               v      v
+                Alarm
+               /     \
+              v       v
+         JohnCalls   MaryCalls
+
+The joint probability is the product of each node given its parents:
+  P(J,M,A,B,E) = P(B) x P(E) x P(A|B,E) x P(J|A) x P(M|A)
+Posterior probabilities are obtained by ENUMERATION: sum the joint
+probability over the hidden variables and normalise.
+
+CPTs:   P(B)=0.001   P(E)=0.002
+        P(A | B,E):  (T,T)=0.95  (T,F)=0.94  (F,T)=0.29  (F,F)=0.001
+        P(J | A):    A=T 0.90    A=F 0.05
+        P(M | A):    A=T 0.70    A=F 0.01
+
+--------------------------------------------------------------
+PROGRAM A : PURE PYTHON (probability tables)
+--------------------------------------------------------------
+---- CODE START (python) ----
+from itertools import product
+
+P_B = {True: 0.001, False: 0.999}
+P_E = {True: 0.002, False: 0.998}
+P_A = {(True, True): 0.95, (True, False): 0.94,
+       (False, True): 0.29, (False, False): 0.001}      # P(A=True | B, E)
+P_J = {True: 0.90, False: 0.05}                          # P(J=True | A)
+P_M = {True: 0.70, False: 0.01}                          # P(M=True | A)
+
+
+def p_alarm(a, b, e):
+    p = P_A[(b, e)]
+    return p if a else 1 - p
+
+
+def joint(b, e, a, j, m):
+    """P(B=b, E=e, A=a, J=j, M=m) = product of the CPT entries."""
+    pj = P_J[a] if j else 1 - P_J[a]
+    pm = P_M[a] if m else 1 - P_M[a]
+    return P_B[b] * P_E[e] * p_alarm(a, b, e) * pj * pm
+
+
+def query(target, evidence):
+    """P(target | evidence) by enumeration.
+       target   : name of a variable, e.g. 'B'
+       evidence : dict such as {'J': True, 'M': True}"""
+    names = ["B", "E", "A", "J", "M"]
+    totals = {True: 0.0, False: 0.0}
+    for values in product([True, False], repeat=5):
+        world = dict(zip(names, values))
+        if any(world[k] != v for k, v in evidence.items()):
+            continue
+        totals[world[target]] += joint(*values)
+    norm = totals[True] + totals[False]
+    return {k: v / norm for k, v in totals.items()}
+
+
+if __name__ == "__main__":
+    print("JOINT PROBABILITIES")
+    print("  P(J, M, A, ~B, ~E)  =", round(joint(False, False, True, True, True), 8))
+    print("  P(J, M, A,  B,  E)  =", round(joint(True, True, True, True, True), 8))
+    print("  P(~J, ~M, ~A, ~B, ~E) =", round(joint(False, False, False, False, False), 6))
+    print()
+    print("POSTERIOR PROBABILITIES")
+    r = query("B", {"J": True, "M": True})
+    print(f"  P(Burglary | John calls, Mary calls)   = {r[True]:.4f}")
+    r = query("E", {"J": True, "M": True})
+    print(f"  P(Earthquake | John calls, Mary calls) = {r[True]:.4f}")
+    r = query("A", {"J": True, "M": True})
+    print(f"  P(Alarm | John calls, Mary calls)      = {r[True]:.4f}")
+    r = query("B", {"A": True})
+    print(f"  P(Burglary | Alarm)                    = {r[True]:.4f}")
+    r = query("B", {})
+    print(f"  P(Burglary) with no evidence           = {r[True]:.4f}")
+    r = query("J", {})
+    print(f"  P(John calls) with no evidence         = {r[True]:.4f}")
+---- CODE END ----
+
+SAMPLE OUTPUT (Program A)
+-------------------------
+JOINT PROBABILITIES
+  P(J, M, A, ~B, ~E)  = 0.00062811
+  P(J, M, A,  B,  E)  = 1.2e-06
+  P(~J, ~M, ~A, ~B, ~E) = 0.936743
+
+POSTERIOR PROBABILITIES
+  P(Burglary | John calls, Mary calls)   = 0.2842
+  P(Earthquake | John calls, Mary calls) = 0.1761
+  P(Alarm | John calls, Mary calls)      = 0.7607
+  P(Burglary | Alarm)                    = 0.3736
+  P(Burglary) with no evidence           = 0.0010
+  P(John calls) with no evidence         = 0.0521
+
+--------------------------------------------------------------
+PROGRAM B : USING THE pgmpy LIBRARY   (pip install pgmpy)
+--------------------------------------------------------------
+---- CODE START (python) ----
+try:
+    from pgmpy.models import DiscreteBayesianNetwork as BayesNet
+except ImportError:                                   # older pgmpy versions
+    from pgmpy.models import BayesianNetwork as BayesNet
+from pgmpy.factors.discrete import TabularCPD
+from pgmpy.inference import VariableElimination
+
+# State index 0 = True, index 1 = False
+model = BayesNet([("Burglary", "Alarm"), ("Earthquake", "Alarm"),
+                  ("Alarm", "JohnCalls"), ("Alarm", "MaryCalls")])
+
+cpd_b = TabularCPD("Burglary", 2, [[0.001], [0.999]], state_names={"Burglary": [True, False]})
+cpd_e = TabularCPD("Earthquake", 2, [[0.002], [0.998]], state_names={"Earthquake": [True, False]})
+cpd_a = TabularCPD(
+    "Alarm", 2,
+    [[0.95, 0.94, 0.29, 0.001],
+     [0.05, 0.06, 0.71, 0.999]],
+    evidence=["Burglary", "Earthquake"], evidence_card=[2, 2],
+    state_names={"Alarm": [True, False], "Burglary": [True, False],
+                 "Earthquake": [True, False]})
+cpd_j = TabularCPD("JohnCalls", 2, [[0.90, 0.05], [0.10, 0.95]],
+                   evidence=["Alarm"], evidence_card=[2],
+                   state_names={"JohnCalls": [True, False], "Alarm": [True, False]})
+cpd_m = TabularCPD("MaryCalls", 2, [[0.70, 0.01], [0.30, 0.99]],
+                   evidence=["Alarm"], evidence_card=[2],
+                   state_names={"MaryCalls": [True, False], "Alarm": [True, False]})
+
+model.add_cpds(cpd_b, cpd_e, cpd_a, cpd_j, cpd_m)
+print("Model valid:", model.check_model())
+
+infer = VariableElimination(model)
+q = infer.query(["Burglary"], evidence={"JohnCalls": True, "MaryCalls": True},
+                show_progress=False)
+print("P(Burglary | John calls, Mary calls):")
+print(q)
+---- CODE END ----
+
+SAMPLE OUTPUT (Program B)
+-------------------------
+Model valid: True
+P(Burglary | John calls, Mary calls):
++-----------------+-----------------+
+| Burglary        |   phi(Burglary) |
++=================+=================+
+| Burglary(True)  |          0.2842 |
++-----------------+-----------------+
+| Burglary(False) |          0.7158 |
++-----------------+-----------------+
+(pgmpy may also print a harmless FutureWarning line before the output,
+depending on its version.)
+
+EXPLANATION
+-----------
+- joint() multiplies one entry from every CPT; this is the chain rule for a
+  Bayesian network.
+- P(J, M, A, ~B, ~E) = 0.90 x 0.70 x 0.001 x 0.999 x 0.998 = about 0.000628,
+  i.e. both neighbours call because of a false alarm.
+- query() enumerates all 2^5 = 32 worlds, keeps those that agree with the
+  evidence, adds up the joint probabilities for each value of the target and
+  normalises.
+- The famous result: even if both John and Mary call, the posterior probability
+  of a burglary is only about 0.284, because burglaries are very rare
+  (prior 0.001) and the alarm can also be triggered by an earthquake or by
+  chance.
+- Program B builds the same network with pgmpy and uses Variable Elimination;
+  both programs give the same answer.
+
+RESULT
+------
+Joint and posterior probabilities of the Burglary-Alarm network were computed.

@@ -1,0 +1,139 @@
+==============================================================
+UNIT - 04 | PRACTICAL 21
+Uncertain Reasoning using Confidence Factors (Certainty Factors)
+==============================================================
+
+AIM
+---
+Write a Python program to handle uncertain reasoning by assigning and
+calculating confidence factors / probability weights to rule-based outcomes.
+
+THEORY
+------
+A CERTAINTY (CONFIDENCE) FACTOR, CF, measures belief in a statement:
+        CF = +1  -> certainly true
+        CF =  0  -> no information
+        CF = -1  -> certainly false
+Rules carry their own CF:  IF premises THEN conclusion  (CF_rule)
+
+1. CF of a rule's premises (AND)  = minimum of the premise CFs.
+2. CF contributed by one rule     = CF_rule x CF_premises   (only if CF_premises > 0)
+3. Combining two rules that support the SAME conclusion (MYCIN formula):
+        both positive :  CF = CF1 + CF2 x (1 - CF1)
+        both negative :  CF = CF1 + CF2 x (1 + CF1)
+        mixed signs   :  CF = (CF1 + CF2) / (1 - min(|CF1|, |CF2|))
+
+---- CODE START (python) ----
+def combine(cf1, cf2):
+    """Combine two certainty factors for the same conclusion."""
+    if cf1 >= 0 and cf2 >= 0:
+        return cf1 + cf2 * (1 - cf1)
+    if cf1 <= 0 and cf2 <= 0:
+        return cf1 + cf2 * (1 + cf1)
+    return (cf1 + cf2) / (1 - min(abs(cf1), abs(cf2)))
+
+
+# Each rule: (name, {premise: required}, conclusion, rule_cf)
+RULES = [
+    ("R1", ["fever", "cough"],                 "flu",     0.70),
+    ("R2", ["body_ache"],                       "flu",     0.50),
+    ("R3", ["runny_nose", "sneezing"],          "cold",    0.80),
+    ("R4", ["fever"],                           "cold",   -0.40),   # fever argues against a cold
+    ("R5", ["fever", "rash"],                   "measles", 0.60),
+]
+
+
+def infer(evidence, verbose=True):
+    """evidence = {symptom: CF}.  Returns {conclusion: combined CF}."""
+    beliefs = {}
+    for name, premises, conclusion, rule_cf in RULES:
+        if not all(p in evidence and evidence[p] > 0 for p in premises):
+            continue                                    # rule does not fire
+        premise_cf = min(evidence[p] for p in premises)  # AND = minimum
+        cf = rule_cf * premise_cf
+        if verbose:
+            print(f"   {name}: IF {' AND '.join(premises)} THEN {conclusion}"
+                  f"   min premise CF = {premise_cf:.2f}  -> CF = {cf:+.3f}")
+        beliefs[conclusion] = combine(beliefs[conclusion], cf) if conclusion in beliefs else cf
+    return beliefs
+
+
+def interpret(cf):
+    if cf >= 0.8:
+        return "very likely"
+    if cf >= 0.5:
+        return "likely"
+    if cf >= 0.2:
+        return "possible"
+    if cf > -0.2:
+        return "unknown"
+    return "unlikely"
+
+
+def run_case(title, evidence):
+    print(f"CASE: {title}")
+    print("  Evidence:", ", ".join(f"{k}={v}" for k, v in evidence.items()))
+    result = infer(evidence)
+    if not result:
+        print("   no rule fired")
+    for concl, cf in sorted(result.items(), key=lambda kv: -kv[1]):
+        print(f"  >> {concl:<8} CF = {cf:+.3f}  ({interpret(cf)})")
+    print()
+
+
+if __name__ == "__main__":
+    print("Combining two positive CFs: 0.56 and 0.30 ->", round(combine(0.56, 0.30), 3))
+    print("Combining +0.50 and -0.40  ->", round(combine(0.50, -0.40), 3))
+    print()
+    run_case("Patient 1", {"fever": 0.8, "cough": 0.9, "body_ache": 0.6})
+    run_case("Patient 2", {"runny_nose": 0.9, "sneezing": 0.7, "fever": 0.5})
+    run_case("Patient 3", {"fever": 0.7, "rash": 0.9})
+---- CODE END ----
+
+SAMPLE OUTPUT
+-------------
+Combining two positive CFs: 0.56 and 0.30 -> 0.692
+Combining +0.50 and -0.40  -> 0.167
+
+CASE: Patient 1
+  Evidence: fever=0.8, cough=0.9, body_ache=0.6
+   R1: IF fever AND cough THEN flu   min premise CF = 0.80  -> CF = +0.560
+   R2: IF body_ache THEN flu   min premise CF = 0.60  -> CF = +0.300
+   R4: IF fever THEN cold   min premise CF = 0.80  -> CF = -0.320
+  >> flu      CF = +0.692  (likely)
+  >> cold     CF = -0.320  (unlikely)
+
+CASE: Patient 2
+  Evidence: runny_nose=0.9, sneezing=0.7, fever=0.5
+   R3: IF runny_nose AND sneezing THEN cold   min premise CF = 0.70  -> CF = +0.560
+   R4: IF fever THEN cold   min premise CF = 0.50  -> CF = -0.200
+  >> cold     CF = +0.450  (possible)
+
+CASE: Patient 3
+  Evidence: fever=0.7, rash=0.9
+   R4: IF fever THEN cold   min premise CF = 0.70  -> CF = -0.280
+   R5: IF fever AND rash THEN measles   min premise CF = 0.70  -> CF = +0.420
+  >> measles  CF = +0.420  (possible)
+  >> cold     CF = -0.280  (unlikely)
+
+EXPLANATION
+-----------
+Patient 1:
+  R1 : CF = 0.70 x min(0.8, 0.9) = 0.70 x 0.8 = 0.56
+  R2 : CF = 0.50 x 0.6          = 0.30
+  Both support "flu", so combine: 0.56 + 0.30 x (1 - 0.56) = 0.692
+  Two independent pieces of evidence give a stronger belief than either alone.
+  (R4 also fires: fever argues AGAINST a cold, CF = -0.4 x 0.8 = -0.32.)
+Patient 2:
+  R3 gives cold +0.8 x 0.7 = +0.56, but R4 (fever) gives -0.4 x 0.5 = -0.20.
+  Mixed signs: (0.56 - 0.20) / (1 - 0.20) = 0.45  -> the evidence against a
+  cold lowers the belief.
+Patient 3:
+  R5 gives measles 0.6 x min(0.7, 0.9) = 0.42, so measles is "possible".
+- Rules whose premises are not all believed do not fire.
+- Using minimum for AND is cautious: a conclusion is only as certain as its
+  weakest premise.
+
+RESULT
+------
+Confidence factors were assigned and combined to rank uncertain conclusions.
