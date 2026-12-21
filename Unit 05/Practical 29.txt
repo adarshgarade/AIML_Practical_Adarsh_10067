@@ -1,0 +1,111 @@
+==============================================================
+UNIT - 05 | PRACTICAL 29
+Accuracy of a Classifier using a Confusion Matrix
+==============================================================
+
+AIM
+---
+Write a Python program to calculate the accuracy of a classifier using a
+confusion matrix (True Positive, True Negative, False Positive, False
+Negative) and display the accuracy percentage.
+
+THEORY
+------
+For a two-class problem (Positive = 1, Negative = 0):
+
+                         Predicted Positive   Predicted Negative
+   Actual Positive             TP                    FN
+   Actual Negative             FP                    TN
+
+   TP : positive correctly predicted        TN : negative correctly predicted
+   FP : negative wrongly predicted positive FN : positive wrongly predicted negative
+
+   Accuracy = (TP + TN) / (TP + TN + FP + FN)
+
+---- CODE START (python) ----
+def confusion_counts(actual, predicted, positive=1):
+    tp = tn = fp = fn = 0
+    for a, p in zip(actual, predicted):
+        if a == positive and p == positive:
+            tp += 1
+        elif a != positive and p != positive:
+            tn += 1
+        elif a != positive and p == positive:
+            fp += 1
+        else:
+            fn += 1
+    return tp, tn, fp, fn
+
+
+def print_matrix(tp, tn, fp, fn):
+    print("                    Predicted")
+    print("                 Positive  Negative")
+    print(f"   Actual Positive   {tp:>3}       {fn:>3}")
+    print(f"   Actual Negative   {fp:>3}       {tn:>3}")
+
+
+if __name__ == "__main__":
+    # Example: a spam filter (1 = spam, 0 = not spam) tested on 20 e-mails
+    actual    = [1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1]
+    predicted = [1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 0, 1]
+
+    tp, tn, fp, fn = confusion_counts(actual, predicted)
+    total = tp + tn + fp + fn
+
+    print("Actual    :", actual)
+    print("Predicted :", predicted)
+    print()
+    print_matrix(tp, tn, fp, fn)
+    print()
+    print(f"TP = {tp}, TN = {tn}, FP = {fp}, FN = {fn}   (total = {total})")
+    accuracy = (tp + tn) / total
+    print(f"Accuracy = (TP + TN) / Total = ({tp} + {tn}) / {total} = {accuracy:.2f}")
+    print(f"Accuracy percentage = {accuracy * 100:.2f}%")
+    print(f"Error rate          = {(1 - accuracy) * 100:.2f}%")
+
+    # Cross-check with scikit-learn
+    try:
+        from sklearn.metrics import accuracy_score, confusion_matrix
+        cm = confusion_matrix(actual, predicted)
+        print()
+        print("scikit-learn check:")
+        print("   confusion_matrix [[TN FP] [FN TP]] =", cm.tolist())
+        print(f"   accuracy_score = {accuracy_score(actual, predicted) * 100:.2f}%")
+    except ImportError:
+        pass
+---- CODE END ----
+
+SAMPLE OUTPUT
+-------------
+Actual    : [1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1]
+Predicted : [1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 0, 1]
+
+                    Predicted
+                 Positive  Negative
+   Actual Positive     7         2
+   Actual Negative     2         9
+
+TP = 7, TN = 9, FP = 2, FN = 2   (total = 20)
+Accuracy = (TP + TN) / Total = (7 + 9) / 20 = 0.80
+Accuracy percentage = 80.00%
+Error rate          = 20.00%
+
+scikit-learn check:
+   confusion_matrix [[TN FP] [FN TP]] = [[9, 2], [2, 7]]
+   accuracy_score = 80.00%
+
+EXPLANATION
+-----------
+- confusion_counts() compares every actual label with its prediction and adds
+  one to exactly one of the four counters.
+- Accuracy is the fraction of ALL predictions that were correct.
+- Note that scikit-learn prints the matrix as [[TN FP] [FN TP]] (class 0 first),
+  while the textbook layout above lists the positive class first; the four
+  numbers are the same.
+- Accuracy alone can be misleading when the classes are unbalanced (a model
+  that always says "not spam" can have high accuracy). Precision, recall and
+  F1-score (Practical 30) give a fuller picture.
+
+RESULT
+------
+The accuracy of the classifier was calculated from its confusion matrix.

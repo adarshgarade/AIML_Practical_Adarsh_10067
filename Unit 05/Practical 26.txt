@@ -1,0 +1,136 @@
+==============================================================
+UNIT - 05 | PRACTICAL 26
+Min-Max Scaling and Standardization of Numerical Data
+==============================================================
+
+AIM
+---
+Write a Python program (using pandas / scikit-learn) to normalise numerical
+data using Min-Max Scaling and Standardization.
+
+THEORY
+------
+Features measured in different units (age in years, salary in rupees) can
+dominate each other in distance-based algorithms, so they are rescaled.
+
+Min-Max Scaling (normalisation) - maps values into the range [0, 1]:
+        x' = (x - min) / (max - min)
+
+Standardization (Z-score) - mean 0 and standard deviation 1:
+        z = (x - mean) / std
+
+Min-Max keeps the shape of the distribution but is sensitive to outliers;
+Standardization is the usual choice when data is roughly bell-shaped.
+
+---- CODE START (python) ----
+import pandas as pd
+from sklearn.preprocessing import MinMaxScaler, StandardScaler
+
+# Sample data: age (years), monthly salary (Rs), experience (years)
+df = pd.DataFrame({
+    "Age":        [22, 25, 30, 35, 40, 45, 50, 28],
+    "Salary":     [18000, 25000, 40000, 52000, 65000, 80000, 120000, 32000],
+    "Experience": [0, 2, 6, 10, 15, 20, 25, 4],
+})
+
+pd.set_option("display.width", 100)
+print("ORIGINAL DATA")
+print(df, "\n")
+
+# ---------- 1. Manual formulas ----------
+minmax_manual = (df - df.min()) / (df.max() - df.min())
+zscore_manual = (df - df.mean()) / df.std(ddof=0)      # population std, same as sklearn
+
+print("MIN-MAX SCALING (manual formula)")
+print(minmax_manual.round(3), "\n")
+print("STANDARDIZATION (manual formula)")
+print(zscore_manual.round(3), "\n")
+
+# ---------- 2. scikit-learn ----------
+mm = MinMaxScaler()
+minmax_sk = pd.DataFrame(mm.fit_transform(df), columns=df.columns)
+
+ss = StandardScaler()
+zscore_sk = pd.DataFrame(ss.fit_transform(df), columns=df.columns)
+
+print("scikit-learn results identical to manual?")
+print("   Min-Max      :", bool(((minmax_sk - minmax_manual).abs() < 1e-9).all().all()))
+print("   Standardized :", bool(((zscore_sk - zscore_manual).abs() < 1e-9).all().all()))
+print()
+
+# ---------- 3. Check the properties ----------
+print("Min-Max   -> min:", minmax_sk.min().round(2).tolist(),
+      " max:", minmax_sk.max().round(2).tolist())
+print("Z-score   -> mean:", zscore_sk.mean().round(2).tolist(),
+      " std:", zscore_sk.std(ddof=0).round(2).tolist())
+print()
+
+# ---------- 4. Scale a NEW value with the already-fitted scalers ----------
+new = pd.DataFrame({"Age": [32], "Salary": [45000], "Experience": [8]})
+print("New employee:", new.iloc[0].to_dict())
+print("   Min-Max scaled :", mm.transform(new).round(3)[0].tolist())
+print("   Standardized   :", ss.transform(new).round(3)[0].tolist())
+---- CODE END ----
+
+SAMPLE OUTPUT
+-------------
+ORIGINAL DATA
+   Age  Salary  Experience
+0   22   18000           0
+1   25   25000           2
+2   30   40000           6
+3   35   52000          10
+4   40   65000          15
+5   45   80000          20
+6   50  120000          25
+7   28   32000           4
+
+MIN-MAX SCALING (manual formula)
+     Age  Salary  Experience
+0  0.000   0.000        0.00
+1  0.107   0.069        0.08
+2  0.286   0.216        0.24
+3  0.464   0.333        0.40
+4  0.643   0.461        0.60
+5  0.821   0.608        0.80
+6  1.000   1.000        1.00
+7  0.214   0.137        0.16
+
+STANDARDIZATION (manual formula)
+     Age  Salary  Experience
+0 -1.333  -1.140      -1.219
+1 -1.010  -0.919      -0.981
+2 -0.471  -0.443      -0.505
+3  0.067  -0.063      -0.030
+4  0.606   0.348       0.565
+5  1.144   0.824       1.160
+6  1.683   2.091       1.754
+7 -0.686  -0.697      -0.743
+
+scikit-learn results identical to manual?
+   Min-Max      : True
+   Standardized : True
+
+Min-Max   -> min: [0.0, 0.0, 0.0]  max: [1.0, 1.0, 1.0]
+Z-score   -> mean: [0.0, 0.0, -0.0]  std: [1.0, 1.0, 1.0]
+
+New employee: {'Age': 32, 'Salary': 45000, 'Experience': 8}
+   Min-Max scaled : [0.357, 0.265, 0.32]
+   Standardized   : [-0.256, -0.285, -0.268]
+(-0.0 is just a tiny rounding error and means 0.)
+
+EXPLANATION
+-----------
+- Salary values (thousands) are far larger than Age or Experience, so without
+  scaling a distance-based model would be controlled by Salary alone.
+- After Min-Max scaling every column lies between 0 (smallest value) and 1
+  (largest value).
+- After Standardization every column has mean 0 and standard deviation 1;
+  values above the mean are positive and below the mean are negative.
+- The manual formulas and the scikit-learn scalers give identical results.
+- IMPORTANT: scalers are fitted on the training data only, and the same fitted
+  scaler is then used (transform) for new data, as done for the new employee.
+
+RESULT
+------
+Min-Max scaling and standardization were applied to the numerical data.

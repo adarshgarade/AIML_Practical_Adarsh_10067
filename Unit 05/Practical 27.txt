@@ -1,0 +1,117 @@
+==============================================================
+UNIT - 05 | PRACTICAL 27
+Student Exam Performance Prediction (Attendance + Internal Marks)
+==============================================================
+
+AIM
+---
+Write a Python program for Student Exam Performance Prediction using attendance
+and internal assessment scores (rule-based or simple classifier).
+
+THEORY
+------
+Two predictors are built and compared:
+ 1. RULE-BASED model written by an expert:
+        IF attendance >= 75 AND internal marks >= 20 (out of 50) THEN Pass
+ 2. LEARNED model: Logistic Regression, which learns the decision boundary
+    from past data (features are standardized first).
+Both are evaluated with accuracy and a confusion matrix.
+
+---- CODE START (python) ----
+import numpy as np
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import accuracy_score, confusion_matrix
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+# (attendance %, internal marks out of 50, result: 1 = Pass, 0 = Fail)
+DATA = [
+    (92, 45, 1), (85, 40, 1), (78, 32, 1), (95, 48, 1), (60, 25, 0),
+    (55, 18, 0), (88, 36, 1), (72, 28, 0), (80, 22, 1), (65, 15, 0),
+    (90, 42, 1), (50, 20, 0), (76, 35, 1), (68, 38, 0), (82, 18, 0),
+    (98, 50, 1), (74, 24, 0), (86, 30, 1), (58, 12, 0), (79, 26, 1),
+    (62, 33, 0), (91, 38, 1), (70, 10, 0), (84, 44, 1), (77, 19, 1),
+    (73, 40, 1),
+]
+X = np.array([[a, m] for a, m, _ in DATA], dtype=float)
+y = np.array([r for _, _, r in DATA])
+
+
+def rule_based(attendance, internal):
+    return 1 if attendance >= 75 and internal >= 20 else 0
+
+
+def label(v):
+    return "PASS" if v == 1 else "FAIL"
+
+
+# ---------- 1. Rule-based model on all the data ----------
+rule_pred = np.array([rule_based(a, m) for a, m in X])
+print("RULE-BASED MODEL")
+print(f"   Accuracy on all {len(y)} students: {accuracy_score(y, rule_pred):.2%}")
+print("   Confusion matrix [[TN FP] [FN TP]]:")
+print("  ", confusion_matrix(y, rule_pred).tolist())
+print()
+
+# ---------- 2. Logistic Regression ----------
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.3, random_state=1, stratify=y)
+model = make_pipeline(StandardScaler(), LogisticRegression())
+model.fit(X_train, y_train)
+pred = model.predict(X_test)
+print("LOGISTIC REGRESSION (70% train / 30% test)")
+print(f"   Training accuracy: {model.score(X_train, y_train):.2%}")
+print(f"   Test accuracy    : {accuracy_score(y_test, pred):.2%}  ({len(y_test)} students)")
+print("   Confusion matrix [[TN FP] [FN TP]]:")
+print("  ", confusion_matrix(y_test, pred).tolist())
+print()
+
+# ---------- 3. Predict new students ----------
+new_students = [(90, 40), (70, 35), (80, 15), (76, 22), (50, 45)]
+print("PREDICTIONS FOR NEW STUDENTS")
+print("   Attendance  Internal   Rule-based   Logistic Reg. (P(pass))")
+for a, m in new_students:
+    p = model.predict_proba([[a, m]])[0][1]
+    print(f"      {a:>3}%       {m:>2}/50      {label(rule_based(a, m))}         "
+          f"{label(int(p >= 0.5))}  ({p:.2f})")
+---- CODE END ----
+
+SAMPLE OUTPUT
+-------------
+RULE-BASED MODEL
+   Accuracy on all 26 students: 92.31%
+   Confusion matrix [[TN FP] [FN TP]]:
+   [[11, 0], [2, 13]]
+
+LOGISTIC REGRESSION (70% train / 30% test)
+   Training accuracy: 94.44%
+   Test accuracy    : 75.00%  (8 students)
+   Confusion matrix [[TN FP] [FN TP]]:
+   [[2, 1], [1, 4]]
+
+PREDICTIONS FOR NEW STUDENTS
+   Attendance  Internal   Rule-based   Logistic Reg. (P(pass))
+       90%       40/50      PASS         PASS  (0.93)
+       70%       35/50      FAIL         PASS  (0.56)
+       80%       15/50      FAIL         FAIL  (0.34)
+       76%       22/50      PASS         FAIL  (0.40)
+       50%       45/50      FAIL         FAIL  (0.33)
+
+EXPLANATION
+-----------
+- The rule-based model uses fixed thresholds chosen by a human; it gets the
+  clear cases right but misses the exceptions (e.g. a student with 77%
+  attendance and 19 marks who still passed, or 73% attendance with 40 marks).
+- Logistic regression learns weights for attendance and internal marks from the
+  data and outputs a probability of passing; probability >= 0.5 means "Pass".
+- Standardizing the two inputs first (Practical 26) helps the optimiser because
+  attendance (0-100) and marks (0-50) have different ranges.
+- The confusion matrix shows where each model is wrong: FP = predicted Pass but
+  actually Fail, FN = predicted Fail but actually Pass.
+- With only 26 records the test accuracy is just an estimate; more data gives a
+  more reliable model.
+
+RESULT
+------
+Exam outcomes were predicted from attendance and internal assessment scores.

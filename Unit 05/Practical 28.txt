@@ -1,0 +1,123 @@
+==============================================================
+UNIT - 05 | PRACTICAL 28
+Bias-Variance Tradeoff (Classifier with Varying Complexity)
+==============================================================
+
+AIM
+---
+Write a Python program to demonstrate the Bias-Variance tradeoff by testing a
+classifier with varying complexity.
+
+THEORY
+------
+  BIAS     - error from a model that is too SIMPLE (underfitting): it cannot
+             capture the real pattern.
+  VARIANCE - error from a model that is too COMPLEX (overfitting): it changes a
+             lot when the training data changes, because it memorises noise.
+As model complexity grows, bias falls and variance rises. The best model is at
+the balance point where the TEST error is lowest.
+
+Experiment: a Decision Tree classifier on a noisy two-class dataset
+("two moons"). The complexity is the tree depth (max_depth = 1 ... 12).
+  - train accuracy and test accuracy are measured for each depth;
+  - bias and variance are estimated with 50 bootstrap re-samples of the
+    training set (0-1 loss decomposition):
+        main prediction = majority vote of the 50 trees for each test point
+        bias     = fraction of test points where the main prediction is wrong
+        variance = how often a single tree disagrees with the main prediction
+
+---- CODE START (python) ----
+import numpy as np
+from sklearn.datasets import make_moons
+from sklearn.model_selection import train_test_split
+from sklearn.tree import DecisionTreeClassifier
+
+X, y = make_moons(n_samples=400, noise=0.35, random_state=0)
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.4, random_state=0, stratify=y)
+
+rng = np.random.RandomState(0)
+N_BOOT = 50
+
+print("depth | train acc | test acc | bias  | variance | diagnosis")
+print("------+-----------+----------+-------+----------+----------------------")
+rows = []
+for depth in range(1, 13):
+    # accuracy of one tree trained on the full training set
+    tree = DecisionTreeClassifier(max_depth=depth, random_state=0).fit(X_train, y_train)
+    train_acc = tree.score(X_train, y_train)
+    test_acc = tree.score(X_test, y_test)
+
+    # bootstrap estimate of bias and variance
+    preds = []
+    for _ in range(N_BOOT):
+        idx = rng.randint(0, len(X_train), len(X_train))
+        t = DecisionTreeClassifier(max_depth=depth, random_state=0)
+        t.fit(X_train[idx], y_train[idx])
+        preds.append(t.predict(X_test))
+    preds = np.array(preds)
+    main = (preds.mean(axis=0) >= 0.5).astype(int)
+    bias = np.mean(main != y_test)
+    variance = np.mean(preds != main)
+    rows.append((depth, train_acc, test_acc, bias, variance))
+
+best_depth = max(rows, key=lambda r: r[2])[0]
+for depth, tr, te, b, v in rows:
+    if depth < best_depth:
+        note = "underfitting (high bias)"
+    elif depth == best_depth:
+        note = "best balance"
+    else:
+        note = "overfitting (variance grows)"
+    star = "  <-- best test accuracy" if depth == best_depth else ""
+    print(f"  {depth:>3} |   {tr:.3f}   |  {te:.3f}   | {b:.3f} |  {v:.3f}   | {note}{star}")
+
+print()
+print("Observation:")
+print(f"  depth 1  : train {rows[0][1]:.3f}, test {rows[0][2]:.3f}  -> both low  (high bias)")
+print(f"  depth 12 : train {rows[-1][1]:.3f}, test {rows[-1][2]:.3f}  -> large gap "
+      f"(high variance)")
+---- CODE END ----
+
+SAMPLE OUTPUT
+-------------
+depth | train acc | test acc | bias  | variance | diagnosis
+------+-----------+----------+-------+----------+----------------------
+    1 |   0.808   |  0.800   | 0.200 |  0.012   | underfitting (high bias)
+    2 |   0.887   |  0.887   | 0.113 |  0.017   | best balance  <-- best test accuracy
+    3 |   0.892   |  0.856   | 0.113 |  0.032   | overfitting (variance grows)
+    4 |   0.892   |  0.856   | 0.138 |  0.067   | overfitting (variance grows)
+    5 |   0.904   |  0.819   | 0.144 |  0.104   | overfitting (variance grows)
+    6 |   0.908   |  0.731   | 0.150 |  0.117   | overfitting (variance grows)
+    7 |   0.942   |  0.762   | 0.169 |  0.118   | overfitting (variance grows)
+    8 |   0.958   |  0.744   | 0.175 |  0.130   | overfitting (variance grows)
+    9 |   0.975   |  0.756   | 0.169 |  0.128   | overfitting (variance grows)
+   10 |   0.992   |  0.750   | 0.150 |  0.127   | overfitting (variance grows)
+   11 |   0.996   |  0.750   | 0.169 |  0.129   | overfitting (variance grows)
+   12 |   1.000   |  0.750   | 0.156 |  0.121   | overfitting (variance grows)
+
+Observation:
+  depth 1  : train 0.808, test 0.800  -> both low  (high bias)
+  depth 12 : train 1.000, test 0.750  -> large gap (high variance)
+
+EXPLANATION
+-----------
+- Depth 1 (a single split) is too simple: both training and test accuracy are
+  low, so the error is mostly BIAS.
+- As the depth grows, training accuracy keeps rising towards 1.00 because the
+  tree memorises the points, but the test accuracy stops improving and then
+  falls: the gap between them (1.000 vs 0.750 at depth 12) shows OVERFITTING.
+- The variance column grows steadily with depth (0.012 at depth 1, about 0.12
+  at depth 6 and beyond): deep trees change a lot from one bootstrap sample to
+  another.
+- The bias column falls from depth 1 to depth 2-3 and then no longer improves
+  (it moves a little up and down because the data is noisy).
+- The depth with the best test accuracy (depth 2 here) is the sweet spot
+  between bias and variance; in practice it is chosen by cross-validation.
+- (The exact numbers depend on the random seed and the scikit-learn version,
+  but the pattern - simple models have high bias, complex models have high
+  variance - is always the same.)
+
+RESULT
+------
+The bias-variance tradeoff was demonstrated by varying the tree depth.

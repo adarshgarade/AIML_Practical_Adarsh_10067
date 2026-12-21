@@ -1,0 +1,180 @@
+==============================================================
+UNIT - 05 | PRACTICAL 30
+Loan Approval Classifier - Precision, Recall and F1-Score
+==============================================================
+
+AIM
+---
+Write a Python program to implement a simple distance-based or rule-based
+classification algorithm for a Loan Approval system and evaluate it using
+precision, recall and F1-score.
+
+THEORY
+------
+Two classifiers are built:
+ 1. RULE-BASED : approve if credit score >= 650 AND monthly income >= 30 (thousand)
+                 AND existing debt <= 50% of income.
+ 2. DISTANCE-BASED (k-Nearest Neighbours, k = 3): the features are Min-Max
+    scaled, then a new applicant gets the majority label of the 3 closest
+    applicants in the training data (Euclidean distance).
+
+Evaluation (Positive class = loan APPROVED):
+   Precision = TP / (TP + FP)   - of all approvals, how many were right?
+   Recall    = TP / (TP + FN)   - of all good applicants, how many were found?
+   F1-score  = 2 x Precision x Recall / (Precision + Recall)
+
+---- CODE START (python) ----
+import math
+
+# (income in thousand Rs/month, credit score, existing debt in thousand Rs, approved 1/0)
+TRAIN = [
+    (25, 580, 10, 0), (60, 750, 5, 1),  (45, 700, 10, 1), (30, 620, 15, 0),
+    (80, 800, 10, 1), (35, 640, 5, 0),  (50, 720, 20, 1), (20, 560, 8, 0),
+    (90, 780, 30, 1), (40, 690, 12, 1), (28, 600, 14, 0), (55, 710, 10, 1),
+    (33, 660, 20, 0), (70, 740, 15, 1), (22, 590, 6, 0),  (65, 680, 35, 0),
+    (48, 705, 8, 1),  (38, 670, 10, 1), (26, 610, 12, 0), (75, 760, 20, 1),
+    (42, 655, 25, 0), (58, 725, 12, 1), (31, 630, 5, 0),  (85, 790, 40, 1),
+    (36, 645, 18, 0), (52, 715, 9, 1),  (29, 675, 7, 1),  (62, 695, 40, 0),
+    (44, 685, 11, 1), (24, 570, 10, 0),
+]
+TEST = [
+    (47, 710, 10, 1), (27, 605, 9, 0),  (68, 745, 18, 1), (34, 650, 22, 0),
+    (53, 700, 15, 1), (23, 585, 12, 0), (41, 665, 10, 1), (78, 770, 45, 0),
+    (37, 635, 8, 1),  (60, 720, 12, 1),
+]
+
+
+# ------------------------- Rule-based classifier -------------------------
+def rule_based(income, credit, debt):
+    return 1 if (credit >= 650 and income >= 30 and debt <= 0.5 * income) else 0
+
+
+# ------------------------- Distance-based classifier ----------------------
+class KNN:
+    def __init__(self, k=3):
+        self.k = k
+
+    def fit(self, rows):
+        feats = [r[:3] for r in rows]
+        self.lo = [min(col) for col in zip(*feats)]
+        self.hi = [max(col) for col in zip(*feats)]
+        self.points = [(self._scale(r[:3]), r[3]) for r in rows]
+        return self
+
+    def _scale(self, x):
+        return [(v - lo) / (hi - lo) for v, lo, hi in zip(x, self.lo, self.hi)]
+
+    def predict(self, x):
+        s = self._scale(x)
+        nearest = sorted(self.points, key=lambda p: math.dist(s, p[0]))[: self.k]
+        votes = sum(label for _, label in nearest)
+        return 1 if votes * 2 > self.k else 0
+
+
+# ------------------------- Evaluation -------------------------------------
+def evaluate(actual, predicted):
+    tp = sum(a == 1 and p == 1 for a, p in zip(actual, predicted))
+    tn = sum(a == 0 and p == 0 for a, p in zip(actual, predicted))
+    fp = sum(a == 0 and p == 1 for a, p in zip(actual, predicted))
+    fn = sum(a == 1 and p == 0 for a, p in zip(actual, predicted))
+    precision = tp / (tp + fp) if tp + fp else 0.0
+    recall = tp / (tp + fn) if tp + fn else 0.0
+    f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+    accuracy = (tp + tn) / len(actual)
+    return dict(tp=tp, tn=tn, fp=fp, fn=fn, precision=precision,
+                recall=recall, f1=f1, accuracy=accuracy)
+
+
+def report(name, m):
+    print(f"{name}")
+    print(f"   TP={m['tp']}  TN={m['tn']}  FP={m['fp']}  FN={m['fn']}")
+    print(f"   Accuracy  = {m['accuracy']:.3f}")
+    print(f"   Precision = {m['precision']:.3f}")
+    print(f"   Recall    = {m['recall']:.3f}")
+    print(f"   F1-score  = {m['f1']:.3f}")
+    print()
+
+
+if __name__ == "__main__":
+    actual = [r[3] for r in TEST]
+
+    rule_pred = [rule_based(*r[:3]) for r in TEST]
+    knn = KNN(k=3).fit(TRAIN)
+    knn_pred = [knn.predict(r[:3]) for r in TEST]
+
+    print("Test applicants (income, credit, debt) -> actual | rule | kNN")
+    for r, rp, kp in zip(TEST, rule_pred, knn_pred):
+        print(f"   {str(r[:3]):<16} -> {r[3]}      |  {rp}   |  {kp}")
+    print()
+
+    report("RULE-BASED CLASSIFIER", evaluate(actual, rule_pred))
+    report("DISTANCE-BASED (kNN, k=3) CLASSIFIER", evaluate(actual, knn_pred))
+
+    # Cross-check with scikit-learn
+    try:
+        from sklearn.metrics import precision_recall_fscore_support
+        for name, pred in (("rule-based", rule_pred), ("kNN", knn_pred)):
+            p, r, f, _ = precision_recall_fscore_support(
+                actual, pred, average="binary", zero_division=0)
+            print(f"scikit-learn check ({name}): precision={p:.3f} recall={r:.3f} f1={f:.3f}")
+    except ImportError:
+        pass
+
+    print()
+    new = (55, 700, 20)
+    print(f"New applicant {new}: rule-based -> {'APPROVE' if rule_based(*new) else 'REJECT'}, "
+          f"kNN -> {'APPROVE' if knn.predict(new) else 'REJECT'}")
+---- CODE END ----
+
+SAMPLE OUTPUT
+-------------
+Test applicants (income, credit, debt) -> actual | rule | kNN
+   (47, 710, 10)    -> 1      |  1   |  1
+   (27, 605, 9)     -> 0      |  0   |  0
+   (68, 745, 18)    -> 1      |  1   |  1
+   (34, 650, 22)    -> 0      |  0   |  0
+   (53, 700, 15)    -> 1      |  1   |  1
+   (23, 585, 12)    -> 0      |  0   |  0
+   (41, 665, 10)    -> 1      |  1   |  1
+   (78, 770, 45)    -> 0      |  0   |  1
+   (37, 635, 8)     -> 1      |  0   |  0
+   (60, 720, 12)    -> 1      |  1   |  1
+
+RULE-BASED CLASSIFIER
+   TP=5  TN=4  FP=0  FN=1
+   Accuracy  = 0.900
+   Precision = 1.000
+   Recall    = 0.833
+   F1-score  = 0.909
+
+DISTANCE-BASED (kNN, k=3) CLASSIFIER
+   TP=5  TN=3  FP=1  FN=1
+   Accuracy  = 0.800
+   Precision = 0.833
+   Recall    = 0.833
+   F1-score  = 0.833
+
+scikit-learn check (rule-based): precision=1.000 recall=0.833 f1=0.909
+scikit-learn check (kNN): precision=0.833 recall=0.833 f1=0.833
+
+New applicant (55, 700, 20): rule-based -> APPROVE, kNN -> APPROVE
+
+EXPLANATION
+-----------
+- The rule-based model encodes lending policy directly; the kNN model learns
+  from the labelled history and needs scaling, otherwise credit score
+  (hundreds) would swamp income and debt (tens).
+- Precision answers "when the bank says APPROVE, how often is it right?"
+  (important to avoid bad loans); recall answers "how many good applicants did
+  the bank find?" (important to avoid losing customers).
+- F1-score is the harmonic mean of precision and recall, so it is low if either
+  one is low.
+- Applicant (37, 635, 8) was approved in the real data although the rule
+  rejects him (credit below 650); this is a false negative for the rule-based
+  model, and shows why a purely rule-based system can miss exceptions.
+- The results of both models are checked against scikit-learn's metrics.
+
+RESULT
+------
+The loan approval classifiers were built and evaluated using precision, recall
+and F1-score.
