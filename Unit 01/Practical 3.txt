@@ -1,0 +1,73 @@
+==============================================================
+UNIT - 01 | PRACTICAL 3
+List Operations: Append, Reverse, Member Search, Length
+==============================================================
+
+AIM
+---
+Write a Prolog program to perform list manipulation operations: appending two
+lists, reversing a list, searching for an element and finding the length.
+
+THEORY
+------
+A list is written [H|T] where H is the HEAD (first element) and T is the TAIL
+(the rest of the list). The empty list is [].
+Almost all list programs use recursion on the tail.
+
+---- CODE START (swi-prolog) ----
+% ---------- Append two lists ----------
+my_append([], L, L).
+my_append([H|T], L, [H|R]) :- my_append(T, L, R).
+
+% ---------- Reverse a list (accumulator version) ----------
+my_reverse(L, R) :- rev(L, [], R).
+rev([], Acc, Acc).
+rev([H|T], Acc, R) :- rev(T, [H|Acc], R).
+
+% ---------- Member search ----------
+my_member(X, [X|_]).
+my_member(X, [_|T]) :- my_member(X, T).
+
+% ---------- Length of a list ----------
+my_length([], 0).
+my_length([_|T], N) :- my_length(T, N1), N is N1 + 1.
+
+% ---------- Demo ----------
+run :-
+    my_append([1,2,3], [4,5], A),
+    format('Append [1,2,3] and [4,5]  : ~w~n', [A]),
+    my_reverse([a,b,c,d], R),
+    format('Reverse of [a,b,c,d]      : ~w~n', [R]),
+    ( my_member(c, [a,b,c,d]) -> Msg1 = found ; Msg1 = 'not found' ),
+    format('Is c in [a,b,c,d]?        : ~w~n', [Msg1]),
+    ( my_member(z, [a,b,c,d]) -> Msg2 = found ; Msg2 = 'not found' ),
+    format('Is z in [a,b,c,d]?        : ~w~n', [Msg2]),
+    my_length([10,20,30,40,50], N),
+    format('Length of [10,20,30,40,50]: ~w~n', [N]).
+
+:- initialization((run, halt)).
+---- CODE END ----
+
+SAMPLE OUTPUT
+-------------
+Append [1,2,3] and [4,5]  : [1,2,3,4,5]
+Reverse of [a,b,c,d]      : [d,c,b,a]
+Is c in [a,b,c,d]?        : found
+Is z in [a,b,c,d]?        : not found
+Length of [10,20,30,40,50]: 5
+
+EXPLANATION
+-----------
+- my_append: appending [] to L gives L. Otherwise keep the head H and append
+  the tail T to L.
+- my_reverse: moves elements one by one from the input list to an accumulator;
+  because each new element is put in FRONT, the order gets reversed.
+- my_member: X is a member if it is the head, or if it is a member of the tail.
+- my_length: length of [] is 0; otherwise 1 + length of the tail.
+- Useful queries:
+      ?- my_append(X, Y, [1,2]).   % splits a list in all possible ways
+      ?- my_member(X, [a,b,c]).    % enumerates every element
+
+RESULT
+------
+List operations were implemented and tested successfully.

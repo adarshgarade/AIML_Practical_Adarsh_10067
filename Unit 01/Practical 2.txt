@@ -1,0 +1,96 @@
+==============================================================
+UNIT - 01 | PRACTICAL 2
+Arithmetic Operations, Factorial and Fibonacci Series (Recursion)
+==============================================================
+
+AIM
+---
+Implement a Prolog program that performs basic arithmetic operations, finds
+the factorial of a number and generates the Fibonacci series using recursion.
+
+THEORY
+------
+- `is` evaluates an arithmetic expression:  Z is X + Y.
+- Recursion needs a BASE CASE (stops) and a RECURSIVE CASE (calls itself).
+    factorial(0) = 1
+    factorial(N) = N * factorial(N-1)
+    fib(0) = 0, fib(1) = 1
+    fib(N) = fib(N-1) + fib(N-2)
+
+---- CODE START (swi-prolog) ----
+% ---------- Arithmetic operations ----------
+add(X, Y, Z)  :- Z is X + Y.
+sub(X, Y, Z)  :- Z is X - Y.
+mul(X, Y, Z)  :- Z is X * Y.
+divide(_, 0, _) :- !, writeln('Error: division by zero'), fail.
+divide(X, Y, Z) :- Z is X / Y.
+modulo(X, Y, Z) :- Z is X mod Y.
+power(X, Y, Z)  :- Z is X ** Y.
+
+% ---------- Factorial ----------
+factorial(0, 1) :- !.
+factorial(N, F) :-
+    N > 0,
+    N1 is N - 1,
+    factorial(N1, F1),
+    F is N * F1.
+
+% ---------- Fibonacci (N-th term) ----------
+fib(0, 0) :- !.
+fib(1, 1) :- !.
+fib(N, F) :-
+    N > 1,
+    N1 is N - 1,
+    N2 is N - 2,
+    fib(N1, F1),
+    fib(N2, F2),
+    F is F1 + F2.
+
+% ---------- Fibonacci series: first N terms ----------
+fib_series(N) :- fib_series(0, N).
+fib_series(I, N) :- I >= N, !, nl.
+fib_series(I, N) :-
+    fib(I, F),
+    write(F), write(' '),
+    I1 is I + 1,
+    fib_series(I1, N).
+
+% ---------- Demo ----------
+run :-
+    add(10, 5, A),     format('10 + 5  = ~w~n', [A]),
+    sub(10, 5, S),     format('10 - 5  = ~w~n', [S]),
+    mul(10, 5, M),     format('10 * 5  = ~w~n', [M]),
+    divide(10, 4, D),  format('10 / 4  = ~w~n', [D]),
+    modulo(10, 3, R),  format('10 mod 3 = ~w~n', [R]),
+    power(2, 10, P),   format('2 ** 10 = ~w~n', [P]),
+    factorial(5, F5),  format('Factorial of 5 = ~w~n', [F5]),
+    factorial(10, F10),format('Factorial of 10 = ~w~n', [F10]),
+    write('Fibonacci series (10 terms): '), fib_series(10).
+
+:- initialization((run, halt)).
+---- CODE END ----
+
+SAMPLE OUTPUT
+-------------
+10 + 5  = 15
+10 - 5  = 5
+10 * 5  = 50
+10 / 4  = 2.5
+10 mod 3 = 1
+2 ** 10 = 1024
+Factorial of 5 = 120
+Factorial of 10 = 3628800
+Fibonacci series (10 terms): 0 1 1 2 3 5 8 13 21 34
+
+EXPLANATION
+-----------
+- factorial(0,1) is the base case; for N > 0 the program computes
+  factorial(N-1) first and multiplies the result by N.
+- Trace for factorial(3): 3 * (2 * (1 * 1)) = 6.
+- fib/2 has two base cases (0 and 1) and calls itself twice for N > 1.
+- The cut (!) stops Prolog from trying other clauses after a base case.
+- fib_series/1 prints fib(0) ... fib(N-1) with a counter I.
+
+RESULT
+------
+Arithmetic, factorial and Fibonacci programs executed successfully.

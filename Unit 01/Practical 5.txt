@@ -1,0 +1,81 @@
+==============================================================
+UNIT - 01 | PRACTICAL 5
+Student Performance Analysis (Topper / Average / Fail)
+==============================================================
+
+AIM
+---
+Create a Prolog program that classifies students as toppers, average
+performers or failed students using rules.
+
+THEORY
+------
+Rule-based reasoning: facts hold the marks, and rules decide the category.
+    marks >= 75          -> topper
+    40 <= marks < 75     -> average
+    marks < 40           -> fail
+
+---- CODE START (swi-prolog) ----
+% FACTS: marks(Student, Marks)
+marks(amit,  88).
+marks(riya,  76).
+marks(karan, 62).
+marks(neha,  45).
+marks(rohan, 35).
+marks(sita,  20).
+
+% RULES
+topper(S)  :- marks(S, M), M >= 75.
+average(S) :- marks(S, M), M >= 40, M < 75.
+fail_student(S) :- marks(S, M), M < 40.
+
+% One rule that returns the category
+category(S, topper)  :- topper(S), !.
+category(S, average) :- average(S), !.
+category(S, fail)    :- fail_student(S).
+
+run :-
+    writeln('--- Toppers ---'),
+    forall(topper(S1), format('  ~w~n', [S1])),
+    writeln('--- Average ---'),
+    forall(average(S2), format('  ~w~n', [S2])),
+    writeln('--- Failed ---'),
+    forall(fail_student(S3), format('  ~w~n', [S3])),
+    writeln('--- Report ---'),
+    forall(marks(S, M),
+           ( category(S, C), format('  ~w (~w marks) -> ~w~n', [S, M, C]) )).
+
+:- initialization((run, halt)).
+---- CODE END ----
+
+SAMPLE OUTPUT
+-------------
+--- Toppers ---
+  amit
+  riya
+--- Average ---
+  karan
+  neha
+--- Failed ---
+  rohan
+  sita
+--- Report ---
+  amit (88 marks) -> topper
+  riya (76 marks) -> topper
+  karan (62 marks) -> average
+  neha (45 marks) -> average
+  rohan (35 marks) -> fail
+  sita (20 marks) -> fail
+
+EXPLANATION
+-----------
+- topper/1, average/1 and fail_student/1 each look up the student's marks and
+  test a numeric condition.
+- category/2 collects the three rules into one predicate; the cut (!) stops
+  Prolog after the first matching category.
+- forall(Condition, Action) prints every student that satisfies a rule.
+- The thresholds (75 and 40) can be changed in one place to adapt the rules.
+
+RESULT
+------
+Students were classified correctly using rule-based reasoning.

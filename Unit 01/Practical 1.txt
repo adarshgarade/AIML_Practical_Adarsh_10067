@@ -1,0 +1,153 @@
+==============================================================
+UNIT - 01 | PRACTICAL 1
+Simple Knowledge Base (Student-Course Database)
+==============================================================
+
+AIM
+---
+Write a Visual Prolog program that defines a small Knowledge Base of facts
+(student-course enrollment) and shows the structure of Domains, Predicates,
+Clauses and Goals.
+
+THEORY
+------
+A Prolog program has four basic parts:
+  1. DOMAINS    - declares the data types used (name, course, etc.)
+  2. PREDICATES - declares the relations (name and argument types)
+  3. CLAUSES    - the facts and rules that make up the Knowledge Base
+  4. GOAL       - the query the program tries to prove
+
+A FACT is something that is unconditionally true:  enrolled(amit, ai).
+A RULE is a conditional statement:                 classmates(X,Y) :- ...
+A GOAL asks Prolog to find values that make a statement true.
+
+--------------------------------------------------------------
+PROGRAM A : VISUAL PROLOG (classic 5.x console style)
+--------------------------------------------------------------
+---- CODE START (visual prolog) ----
+domains
+    name   = symbol
+    course = symbol
+    roll   = integer
+
+predicates
+    nondeterm student(name, roll)
+    nondeterm enrolled(name, course)
+    nondeterm classmates(name, name)
+    nondeterm run
+
+clauses
+    /* FACTS: students and their roll numbers */
+    student(amit,   101).
+    student(riya,   102).
+    student(karan,  103).
+    student(neha,   104).
+
+    /* FACTS: enrollment */
+    enrolled(amit,  ai).
+    enrolled(amit,  dbms).
+    enrolled(riya,  ai).
+    enrolled(karan, os).
+    enrolled(neha,  dbms).
+    enrolled(neha,  ai).
+
+    /* RULE: two different students are classmates if they share a course */
+    classmates(X, Y) :-
+        enrolled(X, C),
+        enrolled(Y, C),
+        X <> Y.
+
+    run :-
+        write("Courses taken by amit:"), nl,
+        enrolled(amit, C),
+        write("  ", C), nl,
+        fail.
+    run :-
+        write("Students enrolled in ai:"), nl,
+        enrolled(S, ai),
+        write("  ", S), nl,
+        fail.
+    run :-
+        write("Classmates of riya:"), nl,
+        classmates(riya, F),
+        write("  ", F), nl,
+        fail.
+    run.
+
+goal
+    run.
+---- CODE END ----
+
+SAMPLE OUTPUT (Program A)
+-------------------------
+Courses taken by amit:
+  ai
+  dbms
+Students enrolled in ai:
+  amit
+  riya
+  neha
+Classmates of riya:
+  amit
+  neha
+
+--------------------------------------------------------------
+PROGRAM B : SAME KNOWLEDGE BASE IN SWI-PROLOG (easy to test)
+--------------------------------------------------------------
+---- CODE START (swi-prolog) ----
+% FACTS
+student(amit, 101).
+student(riya, 102).
+student(karan, 103).
+student(neha, 104).
+
+enrolled(amit, ai).
+enrolled(amit, dbms).
+enrolled(riya, ai).
+enrolled(karan, os).
+enrolled(neha, dbms).
+enrolled(neha, ai).
+
+% RULE
+classmates(X, Y) :- enrolled(X, C), enrolled(Y, C), X \= Y.
+
+% GOAL
+run :-
+    writeln('Courses taken by amit:'),
+    forall(enrolled(amit, C), format('  ~w~n', [C])),
+    writeln('Students enrolled in ai:'),
+    forall(enrolled(S, ai), format('  ~w~n', [S])),
+    writeln('Classmates of riya:'),
+    forall(classmates(riya, F), format('  ~w~n', [F])).
+
+:- initialization((run, halt)).
+---- CODE END ----
+
+SAMPLE OUTPUT (Program B)
+-------------------------
+Courses taken by amit:
+  ai
+  dbms
+Students enrolled in ai:
+  amit
+  riya
+  neha
+Classmates of riya:
+  amit
+  neha
+
+EXPLANATION
+-----------
+- student/2 and enrolled/2 are FACTS stored in the knowledge base.
+- classmates/2 is a RULE: X and Y are classmates if both are enrolled in the
+  same course C and X and Y are not the same person.
+- Prolog answers a query by searching the facts top to bottom; `fail` forces
+  backtracking so that ALL solutions are printed, not just the first.
+- Example queries you can type in SWI-Prolog:
+      ?- enrolled(amit, X).          X = ai ; X = dbms.
+      ?- classmates(amit, Y).        Y = riya ; Y = neha ; Y = neha ...
+      ?- student(Name, 103).         Name = karan.
+
+RESULT
+------
+The knowledge base was created and queried successfully.

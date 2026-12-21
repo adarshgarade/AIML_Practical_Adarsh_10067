@@ -1,0 +1,146 @@
+==============================================================
+UNIT - 01 | PRACTICAL 4
+College Timetable Knowledge Base (Faculty, Subjects, Classrooms)
+==============================================================
+
+AIM
+---
+Develop a Visual Prolog program representing a College Timetable Knowledge
+Base and answer queries about faculty, subjects and classrooms.
+
+THEORY
+------
+The timetable is stored as facts:
+    teaches(Faculty, Subject).
+    timetable(Subject, Day, Time, Room).
+Rules combine these facts to answer questions such as "Where does Dr. Sharma
+teach on Monday?" or "Which subjects are held in Room 101?".
+
+--------------------------------------------------------------
+PROGRAM A : VISUAL PROLOG
+--------------------------------------------------------------
+---- CODE START (visual prolog) ----
+domains
+    faculty = symbol
+    subject = symbol
+    day     = symbol
+    room    = symbol
+    time    = integer
+
+predicates
+    nondeterm teaches(faculty, subject)
+    nondeterm timetable(subject, day, time, room)
+    nondeterm faculty_schedule(faculty, subject, day, time, room)
+    nondeterm room_usage(room, subject, day, time)
+    nondeterm run
+
+clauses
+    teaches(sharma, ai).
+    teaches(verma,  dbms).
+    teaches(gupta,  os).
+    teaches(sharma, ml).
+
+    timetable(ai,   monday,    9,  r101).
+    timetable(dbms, monday,    10, r102).
+    timetable(os,   tuesday,   9,  r101).
+    timetable(ml,   wednesday, 11, r103).
+    timetable(ai,   thursday,  10, r101).
+
+    faculty_schedule(F, S, D, T, R) :-
+        teaches(F, S),
+        timetable(S, D, T, R).
+
+    room_usage(R, S, D, T) :-
+        timetable(S, D, T, R).
+
+    run :-
+        write("Schedule of Prof. sharma:"), nl,
+        faculty_schedule(sharma, S, D, T, R),
+        write("  ", S, " on ", D, " at ", T, " in ", R), nl,
+        fail.
+    run :-
+        write("Subjects held in room r101:"), nl,
+        room_usage(r101, S, D, T),
+        write("  ", S, " on ", D, " at ", T), nl,
+        fail.
+    run :-
+        write("Who teaches dbms? "),
+        teaches(F, dbms),
+        write(F), nl,
+        fail.
+    run.
+
+goal
+    run.
+---- CODE END ----
+
+SAMPLE OUTPUT (Program A)
+-------------------------
+Schedule of Prof. sharma:
+  ai on monday at 9 in r101
+  ai on thursday at 10 in r101
+  ml on wednesday at 11 in r103
+Subjects held in room r101:
+  ai on monday at 9
+  os on tuesday at 9
+  ai on thursday at 10
+Who teaches dbms? verma
+
+--------------------------------------------------------------
+PROGRAM B : SAME PROGRAM IN SWI-PROLOG
+--------------------------------------------------------------
+---- CODE START (swi-prolog) ----
+teaches(sharma, ai).
+teaches(verma,  dbms).
+teaches(gupta,  os).
+teaches(sharma, ml).
+
+timetable(ai,   monday,    9,  r101).
+timetable(dbms, monday,    10, r102).
+timetable(os,   tuesday,   9,  r101).
+timetable(ml,   wednesday, 11, r103).
+timetable(ai,   thursday,  10, r101).
+
+faculty_schedule(F, S, D, T, R) :- teaches(F, S), timetable(S, D, T, R).
+room_usage(R, S, D, T)          :- timetable(S, D, T, R).
+
+run :-
+    writeln('Schedule of Prof. sharma:'),
+    forall(faculty_schedule(sharma, S, D, T, R),
+           format('  ~w on ~w at ~w in ~w~n', [S, D, T, R])),
+    writeln('Subjects held in room r101:'),
+    forall(room_usage(r101, S2, D2, T2),
+           format('  ~w on ~w at ~w~n', [S2, D2, T2])),
+    write('Who teaches dbms? '),
+    forall(teaches(F3, dbms), writeln(F3)).
+
+:- initialization((run, halt)).
+---- CODE END ----
+
+SAMPLE OUTPUT (Program B)
+-------------------------
+Schedule of Prof. sharma:
+  ai on monday at 9 in r101
+  ai on thursday at 10 in r101
+  ml on wednesday at 11 in r103
+Subjects held in room r101:
+  ai on monday at 9
+  os on tuesday at 9
+  ai on thursday at 10
+Who teaches dbms? verma
+
+EXPLANATION
+-----------
+- teaches/2 links a faculty member to a subject; timetable/4 gives the day,
+  hour and room of every lecture.
+- faculty_schedule/5 joins the two tables on the shared variable S (subject),
+  exactly like a database JOIN.
+- room_usage/4 looks the timetable up by room.
+- Other queries to try:
+      ?- timetable(S, monday, T, R).      % what is on Monday?
+      ?- teaches(F, ai), timetable(ai, D, _, _).
+      ?- timetable(_, D, 9, r101).        % is room r101 busy at 9?
+
+RESULT
+------
+The timetable knowledge base answered all faculty, subject and room queries.

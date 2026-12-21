@@ -1,0 +1,87 @@
+==============================================================
+UNIT - 01 | PRACTICAL 6
+Breadth-First Search (BFS) - Shortest Path in a Graph
+==============================================================
+
+AIM
+---
+Implement Breadth-First Search in Prolog to find the shortest path between
+two nodes of a graph.
+
+THEORY
+------
+BFS explores the graph level by level using a QUEUE (First In First Out).
+Because every level is finished before the next one starts, the first time the
+goal is reached the path has the fewest edges, i.e. it is the shortest path in
+an unweighted graph.
+
+Graph used (undirected):
+
+        b --- d --- f --- g
+       /     /     /
+      a --- c --- e
+
+Edges: a-b, a-c, b-d, c-d, c-e, d-f, e-f, f-g
+
+---- CODE START (swi-prolog) ----
+% Graph edges
+edge(a, b).  edge(a, c).
+edge(b, d).  edge(c, d).
+edge(c, e).  edge(d, f).
+edge(e, f).  edge(f, g).
+
+% Undirected connection
+connected(X, Y) :- edge(X, Y).
+connected(X, Y) :- edge(Y, X).
+
+% bfs(Start, Goal, Path)
+bfs(Start, Goal, Path) :-
+    bfs_queue([[Start]], Goal, [Start], RevPath),
+    reverse(RevPath, Path).
+
+% The queue holds paths stored in REVERSE (current node first).
+bfs_queue([[Goal|Rest]|_], Goal, _, [Goal|Rest]) :- !.
+bfs_queue([[Node|Rest]|Queue], Goal, Visited, Path) :-
+    findall([Next, Node|Rest],
+            ( connected(Node, Next), \+ member(Next, Visited) ),
+            NewPaths),
+    findall(N, member([N|_], NewPaths), NewNodes),
+    append(Visited, NewNodes, Visited1),
+    append(Queue, NewPaths, Queue1),          % add to END = FIFO queue
+    bfs_queue(Queue1, Goal, Visited1, Path).
+
+run :-
+    bfs(a, g, P1),
+    length(P1, L1), Edges1 is L1 - 1,
+    format('Shortest path a -> g : ~w  (~w edges)~n', [P1, Edges1]),
+    bfs(b, e, P2),
+    length(P2, L2), Edges2 is L2 - 1,
+    format('Shortest path b -> e : ~w  (~w edges)~n', [P2, Edges2]),
+    ( bfs(a, z, _) -> true ; writeln('No path from a to z') ).
+
+:- initialization((run, halt)).
+---- CODE END ----
+
+SAMPLE OUTPUT
+-------------
+Shortest path a -> g : [a,b,d,f,g]  (4 edges)
+Shortest path b -> e : [b,d,f,e]  (3 edges)
+No path from a to z
+
+EXPLANATION
+-----------
+1. Start with the queue [[a]] and Visited = [a].
+2. Take the first path from the queue; if its first node is the goal, stop.
+3. Otherwise find all unvisited neighbours, create a new (longer) path for
+   each one and append these paths to the END of the queue.
+4. Mark those neighbours visited so no node is expanded twice.
+5. Repeat until the goal is found or the queue is empty (no path).
+
+Level order for a -> g:  a | b, c | d, e | f | g
+Time complexity O(V + E); it always finds a path with the minimum number of
+edges (although several shortest paths may exist - here a,c,d,f,g is equally
+short; BFS returns the one found first).
+
+RESULT
+------
+BFS correctly found the shortest path between two nodes.
